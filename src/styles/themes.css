@@ -1,6 +1,7 @@
 /*
  * A theme is one block of tokens; components never name a color directly.
- * To add one: copy a block, change the values, and list it in src/lib/themes.ts.
+ * To add one: copy a block, change the values, list it in src/lib/themes.ts, and
+ * pick an icon in src/components/theme-select.tsx.
  * themes.test.ts checks that no token is missing and that every pair is readable.
  */
 

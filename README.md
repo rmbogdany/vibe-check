@@ -28,7 +28,7 @@ One limit to know about: without accounts, someone can respond more than once fr
 
 ## Themes
 
-Components use tokens such as `bg-surface` and `text-brand`, never a specific color. To add a theme, copy a block in [`themes.css`](src/styles/themes.css), change its values, and list it in [`themes.ts`](src/lib/themes.ts). Tests fail if a token is missing or a color pair falls below WCAG AA contrast.
+Components use tokens such as `bg-surface` and `text-brand`, never a specific color. To add a theme, copy a block in [`themes.css`](src/styles/themes.css), change its values, list it in [`themes.ts`](src/lib/themes.ts), and pick an icon in [`theme-select.tsx`](src/components/theme-select.tsx). Tests fail if a token is missing or a color pair falls below WCAG AA contrast.
 
 ## Run it locally
 
