@@ -40,8 +40,12 @@ export type NewResponse = Ballot & { id: string; name: string | null }
 
 export type PollResponse = NewResponse & { submittedAt: number }
 
+/** A random pick, and the tied options it was made from. It lapses if the tie changes. */
+export type TiePick = { optionId: string; tied: string[] }
+
 export type PollResults = Poll & {
   shareToken: string
+  pick: TiePick | null
   responses: PollResponse[]
 }
 

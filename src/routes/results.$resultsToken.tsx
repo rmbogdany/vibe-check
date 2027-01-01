@@ -16,7 +16,7 @@ import { ShareLink } from '#/components/share-link'
 import { plural } from '#/lib/format'
 import { retentionLabel } from '#/lib/polls'
 import type { PollResults } from '#/lib/polls'
-import { pickLeaders, rankOptions } from '#/lib/scoring'
+import { decide } from '#/lib/scoring'
 import { useShare } from '#/lib/use-share'
 import { getResults } from '#/server/polls.functions'
 
@@ -82,7 +82,7 @@ function PollPage({ onDeleted }: { onDeleted: () => void }) {
     )
   }
 
-  const standings = rankOptions(poll.options, poll.responses)
+  const outcome = decide(poll.options, poll.responses, poll.pick)
   return (
     <Page
       wide
@@ -93,11 +93,12 @@ function PollPage({ onDeleted }: { onDeleted: () => void }) {
         <div className="lg:col-span-2">
           <Verdict
             title={poll.title}
-            leaders={pickLeaders(standings)}
+            outcome={outcome}
             responses={poll.responses}
+            resultsToken={resultsToken}
           />
         </div>
-        <Standings standings={standings} responses={poll.responses} />
+        <Standings standings={outcome.standings} responses={poll.responses} />
         <div className="space-y-8">
           <SharePoll poll={poll} heading="Still waiting on someone?" />
           {manage}

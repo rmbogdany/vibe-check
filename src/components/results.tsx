@@ -1,9 +1,12 @@
-import { Link } from '@tanstack/react-router'
-import { ChevronDown, Share2, Trophy, X } from 'lucide-react'
-import { plural, resultMessage } from '#/lib/format'
+import { Link, useRouter } from '@tanstack/react-router'
+import { ChevronDown, Dices, Share2, Trophy, X } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { errorMessage } from '#/lib/error-message'
+import { plural, resultMessage, tiebreakNote } from '#/lib/format'
 import type { PollResponse } from '#/lib/polls'
-import type { Standing } from '#/lib/scoring'
+import type { Outcome, Standing } from '#/lib/scoring'
 import { useShare } from '#/lib/use-share'
+import { pickWinner } from '#/server/polls.functions'
 import { buttonStyle } from './button'
 import { OptionLink } from './option-link'
 import { Card } from './page'
@@ -24,13 +27,17 @@ function winnerSize(label: string, winners: number) {
 
 export function Verdict({
   title,
-  leaders,
+  outcome,
   responses,
+  resultsToken,
 }: {
   title: string
-  leaders: Standing[]
+  outcome: Outcome
   responses: PollResponse[]
+  resultsToken: string
 }) {
+  const heading = useRef<HTMLHeadingElement>(null)
+  const { leaders, settledBy } = outcome
   const [first] = leaders
   if (!first) return null
   const tied = leaders.length > 1
@@ -71,20 +78,85 @@ export function Verdict({
     )
   }
 
+  const note = tiebreakNote(outcome)
   return (
     <section className="animate-pop rounded-card bg-brand p-6 text-on-brand sm:p-8">
-      <h2 className="flex items-center gap-2 text-lg">
+      <h2
+        ref={heading}
+        tabIndex={-1}
+        className="flex items-center gap-2 text-lg outline-none"
+      >
         <Trophy aria-hidden className="size-5" />
         {tied ? "It's a tie" : 'The vibe is'}
       </h2>
       {names}
-      <p className="mt-4 mb-5">
+      <p className="mt-4 mb-5 break-words">
         {plural(first.score, 'point')}
         {tied && ' each'} from {plural(responses.length, 'vote')}, and nobody
-        vetoed {tied ? 'them' : 'it'}.
+        vetoed {tied ? 'them' : 'it'}.{note && ` ${note}`}
       </p>
-      <ShareResult message={resultMessage(title, leaders, responses.length)} />
+      <p role="status" className="sr-only">
+        {settledBy === 'pick' && `Picked at random: ${first.option.label}.`}
+      </p>
+      {tied && (
+        <PickForUs
+          resultsToken={resultsToken}
+          onPicked={() => heading.current?.focus()}
+        />
+      )}
+      <ShareResult
+        message={resultMessage(title, leaders, responses.length, settledBy)}
+      />
     </section>
+  )
+}
+
+const verdictButton =
+  'inline-flex min-h-11 items-center gap-2 rounded-full bg-on-brand px-5 text-sm font-semibold text-brand focus-visible:outline-on-brand disabled:opacity-60'
+
+/** Settles a tie at random. The server picks and saves it, so reloading can't change it. */
+function PickForUs({
+  resultsToken,
+  onPicked,
+}: {
+  resultsToken: string
+  onPicked: () => void
+}) {
+  const router = useRouter()
+  const [picking, setPicking] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const pick = async () => {
+    setPicking(true)
+    setError(null)
+    try {
+      await pickWinner({ data: resultsToken })
+      await router.invalidate()
+      // This button goes away with the tie, so keep keyboard focus nearby.
+      onPicked()
+    } catch (cause) {
+      setError(errorMessage(cause))
+    }
+    setPicking(false)
+  }
+
+  return (
+    <div className="mb-3">
+      <button
+        type="button"
+        onClick={pick}
+        disabled={picking}
+        className={verdictButton}
+      >
+        <Dices aria-hidden className="size-4" />
+        {picking ? 'Picking…' : 'Pick for us'}
+      </button>
+      {error && (
+        <p role="alert" className="mt-3 text-sm">
+          {error}
+        </p>
+      )}
+    </div>
   )
 }
 
@@ -95,7 +167,7 @@ function ShareResult({ message }: { message: string }) {
       <button
         type="button"
         onClick={canShare ? share : copy}
-        className="inline-flex min-h-11 items-center gap-2 rounded-full bg-on-brand px-5 text-sm font-semibold text-brand focus-visible:outline-on-brand"
+        className={verdictButton}
       >
         <Share2 aria-hidden className="size-4" />
         {status === 'copied' ? 'Copied for the group chat' : 'Share the result'}

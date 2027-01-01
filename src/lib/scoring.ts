@@ -1,4 +1,4 @@
-import type { Ballot, PollOption } from './polls'
+import type { Ballot, PollOption, TiePick } from './polls'
 
 export type Standing = {
   option: PollOption
@@ -37,4 +37,75 @@ export function pickLeaders(standings: Standing[]): Standing[] {
   return standings.filter(
     ({ vetoes, score }) => vetoes === first?.vetoes && score === first.score,
   )
+}
+
+export type Outcome = {
+  /** Every option, with the leaders first. */
+  standings: Standing[]
+  /** One winner, or several if nothing has settled the tie. */
+  leaders: Standing[]
+  /** Everyone who was level on points before any tiebreak, leaders included. */
+  level: Standing[]
+  settledBy: 'first-places' | 'head-to-head' | 'pick' | null
+}
+
+/**
+ * Settles a tie for first by first-place votes, then head to head, then by a
+ * saved random pick. If every option was vetoed there's no winner to settle.
+ */
+export function decide(
+  options: PollOption[],
+  ballots: Ballot[],
+  pick: TiePick | null,
+): Outcome {
+  const standings = rankOptions(options, ballots)
+  const level = pickLeaders(standings)
+  const outcome = (
+    leaders: Standing[],
+    settledBy: Outcome['settledBy'],
+  ): Outcome => ({
+    standings: [...leaders, ...standings.filter((s) => !leaders.includes(s))],
+    leaders,
+    level,
+    settledBy,
+  })
+  if (level.length < 2 || level.some((s) => s.vetoes > 0)) {
+    return outcome(level, null)
+  }
+
+  const remaining = mostFirstPlaces(level, ballots)
+  if (remaining.length === 1) return outcome(remaining, 'first-places')
+
+  const champion = remaining.find((s) =>
+    remaining.every((rival) => s === rival || beats(s, rival, ballots)),
+  )
+  if (champion) return outcome([champion], 'head-to-head')
+
+  const picked = remaining.find((s) => s.option.id === pick?.optionId)
+  const sameTie =
+    pick?.tied.length === remaining.length &&
+    remaining.every((s) => pick.tied.includes(s.option.id))
+  return picked && sameTie
+    ? outcome([picked], 'pick')
+    : outcome(remaining, null)
+}
+
+function mostFirstPlaces(tied: Standing[], ballots: Ballot[]) {
+  const firsts = tied.map(
+    ({ option }) =>
+      ballots.filter(({ ranked }) => ranked[0]?.optionId === option.id).length,
+  )
+  const most = Math.max(...firsts)
+  return tied.filter((_, index) => firsts[index] === most)
+}
+
+/** Whether more people ranked `a` above `b` than the other way round. Nobody vetoed either. */
+function beats(a: Standing, b: Standing, ballots: Ballot[]) {
+  let lead = 0
+  for (const { ranked } of ballots) {
+    const place = (s: Standing) =>
+      ranked.findIndex((choice) => choice.optionId === s.option.id)
+    lead += Math.sign(place(b) - place(a))
+  }
+  return lead > 0
 }

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import type { SQLInputValue } from 'node:sqlite'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -11,12 +11,15 @@ import {
   deletePoll,
   findPoll,
   findResults,
+  pickWinner,
 } from './poll-store'
 
-/** Runs the real migration and queries on in-memory SQLite, through the parts of D1 we use. */
+/** Runs the real migrations and queries on in-memory SQLite, through the parts of D1 we use. */
 function createTestDatabase() {
   const sqlite = new DatabaseSync(':memory:')
-  sqlite.exec(readFileSync('migrations/0001_create_polls.sql', 'utf8'))
+  for (const file of readdirSync('migrations').sort()) {
+    sqlite.exec(readFileSync(`migrations/${file}`, 'utf8'))
+  }
   const prepare = (sql: string) => {
     const statement = sqlite.prepare(sql)
     let values: SQLInputValue[] = []
@@ -133,6 +136,52 @@ describe('responses', () => {
     await addResponse(db, tokens.shareToken, last, NOW)
     await addResponse(db, tokens.shareToken, last, NOW)
     expect(storedResponses()).toBe(LIMITS.responses)
+  })
+})
+
+describe('picking a winner', () => {
+  const prefer = (...ids: string[]) =>
+    response({
+      ranked: ids.map((optionId) => ({ optionId, note: null })),
+      vetoed: [],
+    })
+  const savedPick = async () =>
+    (await findResults(db, tokens.resultsToken, NOW))?.pick
+
+  beforeEach(async () => {
+    await addResponse(
+      db,
+      tokens.shareToken,
+      prefer('option-1', 'option-2'),
+      NOW,
+    )
+  })
+
+  it('picks one of the tied options and keeps it', async () => {
+    await addResponse(
+      db,
+      tokens.shareToken,
+      prefer('option-2', 'option-1'),
+      NOW,
+    )
+    await pickWinner(db, tokens.resultsToken, NOW)
+    const pick = await savedPick()
+    expect(pick?.tied).toEqual(['option-1', 'option-2'])
+    expect(pick?.tied).toContain(pick?.optionId)
+
+    for (let i = 0; i < 20; i++) await pickWinner(db, tokens.resultsToken, NOW)
+    expect(await savedPick()).toEqual(pick)
+  })
+
+  it('does nothing when there is a clear winner', async () => {
+    await pickWinner(db, tokens.resultsToken, NOW)
+    expect(await savedPick()).toBeNull()
+  })
+
+  it('needs the results token', async () => {
+    await expect(pickWinner(db, tokens.shareToken, NOW)).rejects.toThrow(
+      'no longer exists',
+    )
   })
 })
 

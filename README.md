@@ -10,7 +10,7 @@ Built with React, TanStack Start, Tailwind CSS and Cloudflare Workers with a D1 
 2. Everyone drags the options into order and benches anything they won't do.
 3. The poll's creator sees the winner, the standings and everyone's notes.
 
-**Scoring** is a Borda count with a knockout: on a ballot ranking _N_ options, first place earns *N*−1 points and last place earns 0. One veto from anyone rules an option out. Ties are shown as ties. If every option is vetoed, the results name the closest call: fewest vetoes, then most points.
+**Scoring** is a Borda count with a knockout: on a ballot ranking _N_ options, first place earns *N*−1 points and last place earns 0. One veto from anyone rules an option out. A tie for first goes to the option with the most first-place votes, then to the one that beats the others head to head. If it's still tied, the creator can press **Pick for us** for a random choice. If every option is vetoed, the results name the closest call: fewest vetoes, then most points.
 
 ## Decisions worth explaining
 
@@ -19,6 +19,8 @@ Built with React, TanStack Start, Tailwind CSS and Cloudflare Workers with a D1 
 **A ballot is a list, not a set of numbers.** The browser sends options in order and the server derives each rank from its position, so nobody can send a fake rank. The server also requires every option exactly once.
 
 **Retries are safe.** Each ballot carries its own ID, so sending it again on bad reception doesn't count twice.
+
+**A random pick sticks.** The server makes the pick and saves it, so reloading can't reroll it. It lapses if later votes change which options are tied.
 
 **Little to leak.** There are no accounts, emails or analytics. A daily job deletes polls after 30 days.
 
@@ -59,6 +61,8 @@ Put the new database's ID in `config.databaseId` in `package.json`. It's an iden
 npm run db:migrate
 npm run deploy
 ```
+
+Run both again after pulling a change that adds a migration, in that order.
 
 After changing the ID, run `npm run db:migrate:local` again, because local data is stored per ID.
 

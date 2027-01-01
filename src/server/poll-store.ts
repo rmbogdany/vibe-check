@@ -6,7 +6,9 @@ import type {
   Poll,
   PollOption,
   PollResults,
+  TiePick,
 } from '#/lib/polls'
+import { decide } from '#/lib/scoring'
 import { assertCompleteBallot } from '#/lib/validation'
 
 /** Every database query. Values are always bound, never put into the SQL text. */
@@ -18,6 +20,7 @@ type PollRow = {
   note: string | null
   options: string
   expires_at: number
+  pick: string | null
 }
 
 type ResponseRow = {
@@ -43,6 +46,10 @@ function toPoll(row: PollRow): Poll {
     options: JSON.parse(row.options) as PollOption[],
     expiresAt: row.expires_at,
   }
+}
+
+function toPick(row: PollRow) {
+  return row.pick ? (JSON.parse(row.pick) as TiePick) : null
 }
 
 function findRow(
@@ -98,7 +105,10 @@ export async function findResults(
   now = Date.now(),
 ): Promise<PollResults | null> {
   const row = await findRow(db, 'results_token', resultsToken, now)
-  if (!row) return null
+  return row && loadResults(db, row)
+}
+
+async function loadResults(db: D1Database, row: PollRow): Promise<PollResults> {
   const { results } = await db
     .prepare('SELECT * FROM responses WHERE poll_id = ? ORDER BY submitted_at')
     .bind(row.id)
@@ -106,6 +116,7 @@ export async function findResults(
   return {
     ...toPoll(row),
     shareToken: row.share_token,
+    pick: toPick(row),
     responses: results.map((response) => ({
       ...(JSON.parse(response.ballot) as Ballot),
       id: response.id,
@@ -142,6 +153,31 @@ export async function addResponse(
        VALUES (?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`,
     )
     .bind(id, poll.id, name, JSON.stringify({ ranked, vetoed }), now)
+    .run()
+}
+
+/** Picks a winner at random, unless the tie is already settled. */
+export async function pickWinner(
+  db: D1Database,
+  resultsToken: string,
+  now = Date.now(),
+) {
+  const row = await findRow(db, 'results_token', resultsToken, now)
+  if (!row) throw new PollError('This poll no longer exists.')
+  const { options, responses, pick } = await loadResults(db, row)
+  if (responses.length === 0) return
+  const { leaders } = decide(options, responses, pick)
+  if (leaders.length < 2 || leaders.some((s) => s.vetoes > 0)) return
+
+  const tied = leaders.map((s) => s.option.id)
+  const [random = 0] = crypto.getRandomValues(new Uint32Array(1))
+  const optionId = tied[random % tied.length]
+  if (!optionId) return
+  const next: TiePick = { optionId, tied }
+  // Only replaces the pick read above, so two clicks at once can't both win.
+  await db
+    .prepare('UPDATE polls SET pick = ? WHERE id = ? AND pick IS ?')
+    .bind(JSON.stringify(next), row.id, row.pick)
     .run()
 }
 

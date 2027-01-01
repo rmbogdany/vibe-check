@@ -73,3 +73,10 @@ export const deletePoll = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     if (data) await store.deletePoll(env.DB, data)
   })
+
+export const pickWinner = createServerFn({ method: 'POST' })
+  .middleware([hideInternalErrors, limitResponding])
+  .validator(tokenOrNull)
+  .handler(async ({ data }) => {
+    if (data) await store.pickWinner(env.DB, data)
+  })

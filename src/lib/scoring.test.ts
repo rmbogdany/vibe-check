@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Ballot, PollOption } from './polls'
-import { pickLeaders, rankOptions } from './scoring'
+import type { Ballot, PollOption, TiePick } from './polls'
+import { decide, pickLeaders, rankOptions } from './scoring'
 
 const options: PollOption[] = ['a', 'b', 'c'].map((id) => ({
   id,
@@ -79,5 +79,63 @@ describe('pickLeaders', () => {
     ).toEqual(['a'])
     expect(leaders(ballot('a', 'bc'), ballot('bc', 'a'))).toEqual(['b'])
     expect(leaders(ballot('a', 'bc'), ballot('b', 'ac'))).toEqual(['a', 'b'])
+  })
+})
+
+describe('decide', () => {
+  const settle = (ballots: Ballot[], pick: TiePick | null = null) => {
+    const { leaders: left, settledBy } = decide(options, ballots, pick)
+    return [left.map((s) => s.option.id).join(''), settledBy]
+  }
+  const even = [ballot('abc'), ballot('bac')]
+
+  it('leaves a clear winner alone', () => {
+    expect(settle([ballot('bac')])).toEqual(['b', null])
+  })
+
+  it('breaks a tie by first-place votes, and lists the winner first', () => {
+    const ballots = [ballot('bca'), ballot('bac'), ballot('acb'), ballot('cab')]
+    expect(scores(...ballots)).toEqual({ a: 4, b: 4, c: 4 })
+    expect(settle(ballots)).toEqual(['b', 'first-places'])
+    expect(decide(options, ballots, null).standings[0]?.option.id).toBe('b')
+  })
+
+  it('then breaks it head to head', () => {
+    // A and B each have two first places, but three of five people prefer A.
+    const ballots = [
+      ballot('abc'),
+      ballot('abc'),
+      ballot('bac'),
+      ballot('bca'),
+      ballot('cab'),
+    ]
+    expect(scores(...ballots)).toEqual({ a: 6, b: 6, c: 3 })
+    expect(settle(ballots)).toEqual(['a', 'head-to-head'])
+  })
+
+  it('leaves a dead heat tied until there is a pick', () => {
+    expect(settle(even)).toEqual(['ab', null])
+    expect(settle(even, { optionId: 'b', tied: ['b', 'a'] })).toEqual([
+      'b',
+      'pick',
+    ])
+  })
+
+  it('drops the pick when the tie changes or gets settled', () => {
+    expect(settle(even, { optionId: 'b', tied: ['a', 'b', 'c'] })).toEqual([
+      'ab',
+      null,
+    ])
+    expect(
+      settle([...even, ballot('abc')], { optionId: 'b', tied: ['a', 'b'] }),
+    ).toEqual(['a', null])
+  })
+
+  it("doesn't choose between options that were all vetoed", () => {
+    const ballots = [ballot('a', 'bc'), ballot('b', 'ac')]
+    expect(settle(ballots, { optionId: 'a', tied: ['a', 'b'] })).toEqual([
+      'ab',
+      null,
+    ])
   })
 })
