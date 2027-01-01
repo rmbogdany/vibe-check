@@ -24,26 +24,45 @@ function winnerSize(label: string, winners: number) {
 
 export function Verdict({
   title,
-  winners,
+  leaders,
   responses,
 }: {
   title: string
-  winners: Standing[]
+  leaders: Standing[]
   responses: PollResponse[]
 }) {
-  const [first] = winners
-  if (!first) {
+  const [first] = leaders
+  if (!first) return null
+  const tied = leaders.length > 1
+  const names = (
+    <ul className={`mt-3 ${leaders.length > 3 ? 'space-y-1' : 'space-y-2'}`}>
+      {leaders.map(({ option }) => (
+        <li
+          key={option.id}
+          className={`font-display font-extrabold text-balance break-words ${winnerSize(option.label, leaders.length)}`}
+        >
+          {option.label}
+        </li>
+      ))}
+    </ul>
+  )
+
+  if (first.vetoes > 0) {
     const hasNotes = responses.some(({ ranked, vetoed }) =>
       [...ranked, ...vetoed].some((choice) => choice.note),
     )
     return (
       <Card highlight>
-        <h2 className="text-3xl">Nothing survived</h2>
-        <p className="mt-2 mb-5 text-muted">
-          Every option was vetoed by someone.{' '}
-          {hasNotes
-            ? 'Check the notes for clues, then try again with fresh ideas.'
-            : 'Try again with fresh ideas.'}
+        <h2 className="text-lg">
+          Nothing survived, but {tied ? 'these came' : 'this came'} closest
+        </h2>
+        {names}
+        <p className="mt-4 mb-5 text-muted">
+          {plural(first.vetoes, 'veto', 'vetoes')} and{' '}
+          {plural(first.score, 'point')}
+          {tied && ' each'}. Every option was vetoed by someone, so{' '}
+          {hasNotes && 'check the notes for clues, then '}
+          talk it over or try fresh ideas.
         </p>
         <Link to="/" className={buttonStyle('primary')}>
           Start a new poll
@@ -52,29 +71,19 @@ export function Verdict({
     )
   }
 
-  const tied = winners.length > 1
   return (
     <section className="animate-pop rounded-card bg-brand p-6 text-on-brand sm:p-8">
       <h2 className="flex items-center gap-2 text-lg">
         <Trophy aria-hidden className="size-5" />
         {tied ? "It's a tie" : 'The vibe is'}
       </h2>
-      <ul className={`mt-3 ${winners.length > 3 ? 'space-y-1' : 'space-y-2'}`}>
-        {winners.map(({ option }) => (
-          <li
-            key={option.id}
-            className={`font-display font-extrabold text-balance break-words ${winnerSize(option.label, winners.length)}`}
-          >
-            {option.label}
-          </li>
-        ))}
-      </ul>
+      {names}
       <p className="mt-4 mb-5">
         {plural(first.score, 'point')}
         {tied && ' each'} from {plural(responses.length, 'vote')}, and nobody
         vetoed {tied ? 'them' : 'it'}.
       </p>
-      <ShareResult message={resultMessage(title, winners, responses.length)} />
+      <ShareResult message={resultMessage(title, leaders, responses.length)} />
     </section>
   )
 }

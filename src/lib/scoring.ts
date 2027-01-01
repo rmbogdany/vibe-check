@@ -28,8 +28,13 @@ export function rankOptions(
     .sort((a, b) => a.vetoes - b.vetoes || b.score - a.score)
 }
 
-/** The top-scoring options nobody vetoed: several if tied, none if all were vetoed. */
-export function pickWinners(standings: Standing[]): Standing[] {
-  const alive = standings.filter((standing) => standing.vetoes === 0)
-  return alive.filter((standing) => standing.score === alive[0]?.score)
+/**
+ * The options in first place, several if tied. They win if nobody vetoed them;
+ * if every option was vetoed, they're the closest call: fewest vetoes, then points.
+ */
+export function pickLeaders(standings: Standing[]): Standing[] {
+  const [first] = standings
+  return standings.filter(
+    ({ vetoes, score }) => vetoes === first?.vetoes && score === first.score,
+  )
 }

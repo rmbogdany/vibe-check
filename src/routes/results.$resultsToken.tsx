@@ -16,7 +16,7 @@ import { ShareLink } from '#/components/share-link'
 import { plural } from '#/lib/format'
 import { retentionLabel } from '#/lib/polls'
 import type { PollResults } from '#/lib/polls'
-import { pickWinners, rankOptions } from '#/lib/scoring'
+import { pickLeaders, rankOptions } from '#/lib/scoring'
 import { useShare } from '#/lib/use-share'
 import { getResults } from '#/server/polls.functions'
 
@@ -93,7 +93,7 @@ function PollPage({ onDeleted }: { onDeleted: () => void }) {
         <div className="lg:col-span-2">
           <Verdict
             title={poll.title}
-            winners={pickWinners(standings)}
+            leaders={pickLeaders(standings)}
             responses={poll.responses}
           />
         </div>

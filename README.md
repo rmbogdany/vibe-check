@@ -10,7 +10,7 @@ Built with React, TanStack Start, Tailwind CSS and Cloudflare Workers with a D1 
 2. Everyone drags the options into order and benches anything they won't do.
 3. The poll's creator sees the winner, the standings and everyone's notes.
 
-**Scoring** is a Borda count with a knockout: on a ballot ranking _N_ options, first place earns *N*−1 points and last place earns 0. One veto from anyone rules an option out. Ties are shown as ties.
+**Scoring** is a Borda count with a knockout: on a ballot ranking _N_ options, first place earns *N*−1 points and last place earns 0. One veto from anyone rules an option out. Ties are shown as ties. If every option is vetoed, the results name the closest call: fewest vetoes, then most points.
 
 ## Decisions worth explaining
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Ballot, PollOption } from './polls'
-import { pickWinners, rankOptions } from './scoring'
+import { pickLeaders, rankOptions } from './scoring'
 
 const options: PollOption[] = ['a', 'b', 'c'].map((id) => ({
   id,
@@ -21,8 +21,8 @@ function scores(...ballots: Ballot[]) {
   return Object.fromEntries(standings.map((s) => [s.option.id, s.score]))
 }
 
-function winners(...ballots: Ballot[]) {
-  return pickWinners(rankOptions(options, ballots)).map((s) => s.option.id)
+function leaders(...ballots: Ballot[]) {
+  return pickLeaders(rankOptions(options, ballots)).map((s) => s.option.id)
 }
 
 describe('rankOptions', () => {
@@ -52,22 +52,32 @@ describe('rankOptions', () => {
   })
 })
 
-describe('pickWinners', () => {
+describe('pickLeaders', () => {
   it('picks the highest score', () => {
-    expect(winners(ballot('bac'))).toEqual(['b'])
+    expect(leaders(ballot('bac'))).toEqual(['b'])
   })
 
   it('lets a single veto knock out the favourite', () => {
-    expect(winners(ballot('abc'), ballot('abc'), ballot('bc', 'a'))).toEqual([
+    expect(leaders(ballot('abc'), ballot('abc'), ballot('bc', 'a'))).toEqual([
       'b',
     ])
   })
 
   it('returns every option in a tie', () => {
-    expect(winners(ballot('abc'), ballot('bac'))).toEqual(['a', 'b'])
+    expect(leaders(ballot('abc'), ballot('bac'))).toEqual(['a', 'b'])
   })
 
-  it('returns nothing when every option was vetoed', () => {
-    expect(winners(ballot('a', 'bc'), ballot('bc', 'a'))).toEqual([])
+  it('picks the fewest vetoes when every option was vetoed', () => {
+    expect(
+      leaders(ballot('a', 'bc'), ballot('ca', 'b'), ballot('bc', 'a')),
+    ).toEqual(['c'])
+  })
+
+  it('uses points when vetoes are level, and keeps real ties', () => {
+    expect(
+      leaders(ballot('ab', 'c'), ballot('ac', 'b'), ballot('bc', 'a')),
+    ).toEqual(['a'])
+    expect(leaders(ballot('a', 'bc'), ballot('bc', 'a'))).toEqual(['b'])
+    expect(leaders(ballot('a', 'bc'), ballot('b', 'ac'))).toEqual(['a', 'b'])
   })
 })
