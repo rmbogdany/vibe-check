@@ -125,9 +125,12 @@ export async function addResponse(
   if (!poll) throw new PollError('This poll no longer exists.')
   assertCompleteBallot(toPoll(poll).options, { ranked, vetoed })
 
+  // Leaves out this response, so retrying a saved one works even on a full poll.
   const count = await db
-    .prepare('SELECT count(*) AS total FROM responses WHERE poll_id = ?')
-    .bind(poll.id)
+    .prepare(
+      'SELECT count(*) AS total FROM responses WHERE poll_id = ? AND id <> ?',
+    )
+    .bind(poll.id, id)
     .first<number>('total')
   if ((count ?? 0) >= LIMITS.responses) {
     throw new PollError("This poll is full and can't take more responses.")

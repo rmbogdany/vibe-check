@@ -12,7 +12,7 @@ type SavedBallot = {
 }
 
 /** Rejects a stored ballot that no longer lines up with the poll's options. */
-function isSavedBallot(
+export function isSavedBallot(
   value: unknown,
   optionIds: string[],
 ): value is SavedBallot {
@@ -26,7 +26,7 @@ function isSavedBallot(
     typeof saved?.id === 'string' &&
     typeof saved.name === 'string' &&
     typeof saved.sent === 'boolean' &&
-    typeof draft.notes === 'object' &&
+    draft.notes instanceof Object &&
     placed.join() === [...optionIds].sort().join()
   )
 }

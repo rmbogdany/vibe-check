@@ -124,6 +124,16 @@ describe('responses', () => {
       addResponse(db, tokens.shareToken, response(), NOW),
     ).rejects.toThrow('full')
   })
+
+  it('accepts a retry of the response that filled the poll', async () => {
+    const last = response()
+    for (let i = 1; i < LIMITS.responses; i++) {
+      await addResponse(db, tokens.shareToken, response(), NOW)
+    }
+    await addResponse(db, tokens.shareToken, last, NOW)
+    await addResponse(db, tokens.shareToken, last, NOW)
+    expect(storedResponses()).toBe(LIMITS.responses)
+  })
 })
 
 describe('deletion', () => {
