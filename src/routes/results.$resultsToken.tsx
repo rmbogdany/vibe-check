@@ -11,7 +11,7 @@ import { BookmarkHint } from '#/components/bookmark-hint'
 import { Button, IconButton, buttonStyle } from '#/components/button'
 import { DeletePoll } from '#/components/delete-poll'
 import { Card, Page } from '#/components/page'
-import { Notes, Standings, Verdict } from '#/components/results'
+import { Standings, Verdict } from '#/components/results'
 import { ShareLink } from '#/components/share-link'
 import { plural } from '#/lib/format'
 import { retentionLabel } from '#/lib/polls'
@@ -94,12 +94,11 @@ function PollPage({ onDeleted }: { onDeleted: () => void }) {
           <Verdict
             title={poll.title}
             winners={pickWinners(standings)}
-            responses={poll.responses.length}
+            responses={poll.responses}
           />
         </div>
         <Standings standings={standings} responses={poll.responses} />
         <div className="space-y-8">
-          <Notes {...poll} />
           <SharePoll poll={poll} heading="Still waiting on someone?" />
           {manage}
         </div>

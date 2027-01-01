@@ -9,7 +9,10 @@ export function PageHeader({
 }) {
   return (
     <header>
-      <h1 tabIndex={-1} className="text-4xl leading-tight sm:text-5xl">
+      <h1
+        tabIndex={-1}
+        className={`leading-tight ${title.length > 80 ? 'text-2xl sm:text-3xl' : 'text-4xl sm:text-5xl'}`}
+      >
         {title}
       </h1>
       {intro && (

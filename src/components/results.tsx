@@ -1,17 +1,26 @@
 import { Link } from '@tanstack/react-router'
-import { Share2, Trophy, X } from 'lucide-react'
+import { ChevronDown, Share2, Trophy, X } from 'lucide-react'
 import { plural, resultMessage } from '#/lib/format'
-import type { PollResponse, PollResults } from '#/lib/polls'
+import type { PollResponse } from '#/lib/polls'
 import type { Standing } from '#/lib/scoring'
 import { useShare } from '#/lib/use-share'
 import { buttonStyle } from './button'
 import { OptionLink } from './option-link'
 import { Card } from './page'
 
-/** Above this, each option's votes start folded away. */
+/** Above this, each option's votes and notes start folded away. */
 const SMALL_GROUP = 8
 
 const nameOf = (response: PollResponse) => response.name ?? 'Anonymous'
+
+/** Shrinks long names and big ties, so the result still fits on a phone. */
+function winnerSize(label: string, winners: number) {
+  if (winners > 3 || label.length > 80)
+    return 'text-xl leading-tight sm:text-2xl'
+  if (winners > 1 || label.length > 40)
+    return 'text-3xl leading-none sm:text-4xl'
+  return 'text-4xl leading-none sm:text-6xl'
+}
 
 export function Verdict({
   title,
@@ -20,16 +29,21 @@ export function Verdict({
 }: {
   title: string
   winners: Standing[]
-  responses: number
+  responses: PollResponse[]
 }) {
   const [first] = winners
   if (!first) {
+    const hasNotes = responses.some(({ ranked, vetoed }) =>
+      [...ranked, ...vetoed].some((choice) => choice.note),
+    )
     return (
       <Card highlight>
         <h2 className="text-3xl">Nothing survived</h2>
         <p className="mt-2 mb-5 text-muted">
-          Every option was vetoed by someone. Check the notes for clues, then
-          try again with fresh ideas.
+          Every option was vetoed by someone.{' '}
+          {hasNotes
+            ? 'Check the notes for clues, then try again with fresh ideas.'
+            : 'Try again with fresh ideas.'}
         </p>
         <Link to="/" className={buttonStyle('primary')}>
           Start a new poll
@@ -45,13 +59,11 @@ export function Verdict({
         <Trophy aria-hidden className="size-5" />
         {tied ? "It's a tie" : 'The vibe is'}
       </h2>
-      <ul className="mt-3 space-y-2">
+      <ul className={`mt-3 ${winners.length > 3 ? 'space-y-1' : 'space-y-2'}`}>
         {winners.map(({ option }) => (
           <li
             key={option.id}
-            className={`font-display leading-none font-extrabold text-balance break-words ${
-              tied ? 'text-3xl sm:text-4xl' : 'text-4xl sm:text-6xl'
-            }`}
+            className={`font-display font-extrabold text-balance break-words ${winnerSize(option.label, winners.length)}`}
           >
             {option.label}
           </li>
@@ -59,10 +71,10 @@ export function Verdict({
       </ul>
       <p className="mt-4 mb-5">
         {plural(first.score, 'point')}
-        {tied && ' each'} from {plural(responses, 'vote')}, and nobody vetoed{' '}
-        {tied ? 'them' : 'it'}.
+        {tied && ' each'} from {plural(responses.length, 'vote')}, and nobody
+        vetoed {tied ? 'them' : 'it'}.
       </p>
-      <ShareResult message={resultMessage(title, winners, responses)} />
+      <ShareResult message={resultMessage(title, winners, responses.length)} />
     </section>
   )
 }
@@ -140,7 +152,7 @@ export function Standings({
   )
 }
 
-/** Each person's rank for one option. */
+/** Each person's rank for one option, and what they said about it. */
 function Votes({
   optionId,
   responses,
@@ -148,69 +160,66 @@ function Votes({
   optionId: string
   responses: PollResponse[]
 }) {
+  const notes = responses.flatMap((response) =>
+    [...response.ranked, ...response.vetoed]
+      .filter((choice) => choice.optionId === optionId && choice.note)
+      .map((choice) => ({
+        key: response.id,
+        text: choice.note,
+        by: nameOf(response),
+      })),
+  )
   const votes = (
-    <ul className="mt-3 flex flex-wrap gap-2">
-      {responses.map((response) => {
-        const position = response.ranked.findIndex(
-          (choice) => choice.optionId === optionId,
-        )
-        return (
-          <li
-            key={response.id}
-            className="flex max-w-full items-center gap-2 rounded-full border border-line bg-field px-3 py-1 text-sm"
-          >
-            <span className="truncate">{nameOf(response)}</span>
-            {position >= 0 ? (
-              <span className="font-bold tabular-nums">
-                <span className="sr-only">ranked it </span>#{position + 1}
-              </span>
-            ) : (
-              <>
-                <X aria-hidden className="size-4 shrink-0 text-danger" />
-                <span className="sr-only">vetoed it</span>
-              </>
-            )}
-          </li>
-        )
-      })}
-    </ul>
+    <>
+      <ul className="mt-3 flex flex-wrap gap-2">
+        {responses.map((response) => {
+          const position = response.ranked.findIndex(
+            (choice) => choice.optionId === optionId,
+          )
+          return (
+            <li
+              key={response.id}
+              className="flex max-w-full items-center gap-2 rounded-full border border-line bg-field px-3 py-1 text-sm"
+            >
+              <span className="truncate">{nameOf(response)}</span>
+              {position >= 0 ? (
+                <span className="font-bold tabular-nums">
+                  <span className="sr-only">ranked it </span>#{position + 1}
+                </span>
+              ) : (
+                <>
+                  <X aria-hidden className="size-4 shrink-0 text-danger" />
+                  <span className="sr-only">vetoed it</span>
+                </>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      {notes.length > 0 && (
+        <ul aria-label="Notes" className="mt-4 space-y-3">
+          {notes.map((note) => (
+            <li key={note.key} className="border-l-2 border-accent pl-3">
+              <p className="break-words">“{note.text}”</p>
+              <p className="text-sm break-words text-muted">{note.by}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   )
   if (responses.length <= SMALL_GROUP) return votes
   return (
-    <details>
-      <summary className="mt-1 flex min-h-11 w-fit items-center text-sm text-muted underline-offset-4 hover:underline">
-        See all {responses.length} votes
+    <details className="group">
+      <summary className="mt-1 flex min-h-11 w-fit items-center gap-1 text-sm font-semibold text-muted hover:text-text [&::-webkit-details-marker]:hidden">
+        {plural(responses.length, 'vote')}
+        {notes.length > 0 && `, ${plural(notes.length, 'note')}`}
+        <ChevronDown
+          aria-hidden
+          className="size-4 transition group-open:rotate-180"
+        />
       </summary>
       {votes}
     </details>
-  )
-}
-
-export function Notes({ options, responses }: PollResults) {
-  const notes = responses.flatMap((response) =>
-    [...response.ranked, ...response.vetoed]
-      .filter((choice) => choice.note)
-      .map((choice) => ({
-        key: `${response.id}-${choice.optionId}`,
-        text: choice.note,
-        by: nameOf(response),
-        about: options.find((option) => option.id === choice.optionId)?.label,
-      })),
-  )
-  if (notes.length === 0) return null
-  return (
-    <section>
-      <h2 className="text-2xl">Notes</h2>
-      <ul className="mt-4 space-y-5">
-        {notes.map((note) => (
-          <li key={note.key} className="border-l-2 border-accent pl-4">
-            <p className="break-words">“{note.text}”</p>
-            <p className="mt-1 text-sm break-words text-muted">
-              {note.by}, about {note.about}
-            </p>
-          </li>
-        ))}
-      </ul>
-    </section>
   )
 }
