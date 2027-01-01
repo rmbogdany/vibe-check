@@ -1,0 +1,55 @@
+{
+  "name": "vibe-check",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#/*": "./src/*"
+  },
+  "scripts": {
+    "dev": "vite dev --port 3000",
+    "build": "vite build",
+    "preview": "vite preview",
+    "db:migrate:local": "cf d1 migrations apply $npm_package_config_databaseId --local",
+    "db:migrate": "cf d1 migrations apply $npm_package_config_databaseId",
+    "polls:live": "cf d1 query $npm_package_config_databaseId --sql \"SELECT title, (SELECT count(*) FROM responses WHERE poll_id = polls.id) AS votes, date(expires_at / 1000 - 2592000, 'unixepoch') AS made FROM polls ORDER BY id DESC\"",
+    "test": "vitest run",
+    "typecheck": "cf workers types && tsc",
+    "lint": "eslint",
+    "format": "prettier --write .",
+    "check": "prettier --check . && npm run lint && npm run typecheck && npm test",
+    "deploy": "npm run build && cf deploy --prebuilt"
+  },
+  "dependencies": {
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
+    "@dnd-kit/utilities": "^3.2.2",
+    "@tailwindcss/vite": "^4.1.18",
+    "@tanstack/react-router": "1.172.1",
+    "@tanstack/react-start": "1.170.3",
+    "lucide-react": "^1.96.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "tailwindcss": "^4.1.18"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.2.3",
+    "@tanstack/eslint-config": "0.5.0",
+    "@types/node": "^22.10.2",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^6.0.1",
+    "cf": "^1.4.0",
+    "eslint": "^9.20.0",
+    "prettier": "^3.8.1",
+    "typescript": "^6.0.2",
+    "vite": "^8.0.0",
+    "vitest": "^5.1.2"
+  },
+  "description": "Get the plan out of the group chat: ranked group polls with vetoes.",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "config": {
+    "databaseId": "00000000-0000-4000-8000-000000000000"
+  }
+}

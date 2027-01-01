@@ -1,0 +1,216 @@
+import { Link } from '@tanstack/react-router'
+import { Share2, Trophy, X } from 'lucide-react'
+import { plural, resultMessage } from '#/lib/format'
+import type { PollResponse, PollResults } from '#/lib/polls'
+import type { Standing } from '#/lib/scoring'
+import { useShare } from '#/lib/use-share'
+import { buttonStyle } from './button'
+import { OptionLink } from './option-link'
+import { Card } from './page'
+
+/** Above this, each option's votes start folded away. */
+const SMALL_GROUP = 8
+
+const nameOf = (response: PollResponse) => response.name ?? 'Anonymous'
+
+export function Verdict({
+  title,
+  winners,
+  responses,
+}: {
+  title: string
+  winners: Standing[]
+  responses: number
+}) {
+  const [first] = winners
+  if (!first) {
+    return (
+      <Card highlight>
+        <h2 className="text-3xl">Nothing survived</h2>
+        <p className="mt-2 mb-5 text-muted">
+          Every option was vetoed by someone. Check the notes for clues, then
+          try again with fresh ideas.
+        </p>
+        <Link to="/" className={buttonStyle('primary')}>
+          Start a new poll
+        </Link>
+      </Card>
+    )
+  }
+
+  const tied = winners.length > 1
+  return (
+    <section className="animate-pop rounded-card bg-brand p-6 text-on-brand sm:p-8">
+      <h2 className="flex items-center gap-2 text-lg">
+        <Trophy aria-hidden className="size-5" />
+        {tied ? "It's a tie" : 'The vibe is'}
+      </h2>
+      <ul className="mt-3 space-y-2">
+        {winners.map(({ option }) => (
+          <li
+            key={option.id}
+            className={`font-display leading-none font-extrabold text-balance break-words ${
+              tied ? 'text-3xl sm:text-4xl' : 'text-4xl sm:text-6xl'
+            }`}
+          >
+            {option.label}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-4 mb-5">
+        {plural(first.score, 'point')}
+        {tied && ' each'} from {plural(responses, 'vote')}, and nobody vetoed{' '}
+        {tied ? 'them' : 'it'}.
+      </p>
+      <ShareResult message={resultMessage(title, winners, responses)} />
+    </section>
+  )
+}
+
+function ShareResult({ message }: { message: string }) {
+  const { status, canShare, copy, share } = useShare({ text: message })
+  return (
+    <>
+      <button
+        type="button"
+        onClick={canShare ? share : copy}
+        className="inline-flex min-h-11 items-center gap-2 rounded-full bg-on-brand px-5 text-sm font-semibold text-brand focus-visible:outline-on-brand"
+      >
+        <Share2 aria-hidden className="size-4" />
+        {status === 'copied' ? 'Copied for the group chat' : 'Share the result'}
+      </button>
+      <p role="status">
+        {status === 'copied' && <span className="sr-only">Result copied.</span>}
+        {status === 'blocked' && (
+          <span className="mt-3 block text-sm">
+            Your browser blocked copying. Here's the message: {message}
+          </span>
+        )}
+      </p>
+    </>
+  )
+}
+
+export function Standings({
+  standings,
+  responses,
+}: {
+  standings: Standing[]
+  responses: PollResponse[]
+}) {
+  const highest = Math.max(1, ...standings.map((s) => s.score))
+  return (
+    <section>
+      <h2 className="text-2xl">How everyone voted</h2>
+      <p className="mt-1 text-sm text-muted">
+        Higher ranks earn more points. One veto knocks an option out.
+      </p>
+      <ol className="mt-4 space-y-3">
+        {standings.map(({ option, score, vetoes }) => (
+          <li
+            key={option.id}
+            className="rounded-card border border-line bg-surface p-4"
+          >
+            <div className="flex items-baseline justify-between gap-4">
+              <h3
+                className={`min-w-0 text-lg leading-tight ${vetoes > 0 ? 'text-muted line-through' : ''}`}
+              >
+                {option.label}
+              </h3>
+              <p className="shrink-0 text-sm font-semibold tabular-nums">
+                {vetoes > 0
+                  ? `Out, ${plural(vetoes, 'veto', 'vetoes')}`
+                  : plural(score, 'point')}
+              </p>
+            </div>
+            {vetoes === 0 && (
+              <div aria-hidden className="mt-3 h-2 rounded-full bg-line">
+                <div
+                  className="h-full rounded-full bg-brand"
+                  style={{ width: `${(score / highest) * 100}%` }}
+                />
+              </div>
+            )}
+            <Votes optionId={option.id} responses={responses} />
+            <OptionLink option={option} />
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
+
+/** Each person's rank for one option. */
+function Votes({
+  optionId,
+  responses,
+}: {
+  optionId: string
+  responses: PollResponse[]
+}) {
+  const votes = (
+    <ul className="mt-3 flex flex-wrap gap-2">
+      {responses.map((response) => {
+        const position = response.ranked.findIndex(
+          (choice) => choice.optionId === optionId,
+        )
+        return (
+          <li
+            key={response.id}
+            className="flex max-w-full items-center gap-2 rounded-full border border-line bg-field px-3 py-1 text-sm"
+          >
+            <span className="truncate">{nameOf(response)}</span>
+            {position >= 0 ? (
+              <span className="font-bold tabular-nums">
+                <span className="sr-only">ranked it </span>#{position + 1}
+              </span>
+            ) : (
+              <>
+                <X aria-hidden className="size-4 shrink-0 text-danger" />
+                <span className="sr-only">vetoed it</span>
+              </>
+            )}
+          </li>
+        )
+      })}
+    </ul>
+  )
+  if (responses.length <= SMALL_GROUP) return votes
+  return (
+    <details>
+      <summary className="mt-1 flex min-h-11 w-fit items-center text-sm text-muted underline-offset-4 hover:underline">
+        See all {responses.length} votes
+      </summary>
+      {votes}
+    </details>
+  )
+}
+
+export function Notes({ options, responses }: PollResults) {
+  const notes = responses.flatMap((response) =>
+    [...response.ranked, ...response.vetoed]
+      .filter((choice) => choice.note)
+      .map((choice) => ({
+        key: `${response.id}-${choice.optionId}`,
+        text: choice.note,
+        by: nameOf(response),
+        about: options.find((option) => option.id === choice.optionId)?.label,
+      })),
+  )
+  if (notes.length === 0) return null
+  return (
+    <section>
+      <h2 className="text-2xl">Notes</h2>
+      <ul className="mt-4 space-y-5">
+        {notes.map((note) => (
+          <li key={note.key} className="border-l-2 border-accent pl-4">
+            <p className="break-words">“{note.text}”</p>
+            <p className="mt-1 text-sm break-words text-muted">
+              {note.by}, about {note.about}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}

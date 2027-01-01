@@ -1,0 +1,69 @@
+/*
+ * A theme is one block of tokens; components never name a color directly.
+ * To add one: copy a block, change the values, and list it in src/lib/themes.ts.
+ * themes.test.ts checks that no token is missing and that every pair is readable.
+ */
+
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  --canvas: #100f1c;
+  --glow-start: #372e54;
+  --glow-end: #15333c;
+  --surface: #1b1930;
+  --field: #141327;
+  --text: #f3f0ff;
+  --text-muted: #bdb7dd;
+  --line: #3b3560;
+  --control: #8178b5;
+  --brand: #34e0d0;
+  --on-brand: #0d1020;
+  --accent: #a78bfa;
+  --danger: #ff6b81;
+  --button-edge: #7c66c4;
+  --scrim: #000000;
+  --font-display: 'Urbanist', ui-sans-serif, system-ui, sans-serif;
+  --radius: 1.25rem;
+}
+
+[data-theme='date-night'] {
+  color-scheme: dark;
+  --canvas: #261022;
+  --glow-start: #5a2140;
+  --glow-end: #5c3418;
+  --surface: #371731;
+  --field: #2b1127;
+  --text: #fff4e6;
+  --text-muted: #e2c3c9;
+  --line: #5f3654;
+  --control: #b3829e;
+  --brand: #ffb454;
+  --on-brand: #2a1026;
+  --accent: #f5a3c7;
+  --danger: #ff8f8f;
+  --button-edge: #b56a2a;
+  --scrim: #000000;
+  --font-display: ui-serif, 'Iowan Old Style', Georgia, serif;
+  --radius: 1.5rem;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --canvas: #faf7f2;
+  --glow-start: #e9defa;
+  --glow-end: #d5f0ea;
+  --surface: #ffffff;
+  --field: #ffffff;
+  --text: #1f1a33;
+  --text-muted: #5b5475;
+  --line: #ddd6ea;
+  --control: #83779e;
+  --brand: #0a6e64;
+  --on-brand: #ffffff;
+  --accent: #6941c6;
+  --danger: #b4233c;
+  --button-edge: #064a43;
+  --scrim: #000000;
+  --font-display: 'Urbanist', ui-sans-serif, system-ui, sans-serif;
+  --radius: 1rem;
+}

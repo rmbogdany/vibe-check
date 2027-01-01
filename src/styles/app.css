@@ -1,0 +1,118 @@
+@import 'tailwindcss';
+@import './themes.css';
+
+@font-face {
+  font-family: 'Urbanist';
+  src: url('/fonts/urbanist.woff2') format('woff2');
+  font-weight: 600 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Epilogue';
+  src: url('/fonts/epilogue.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+/* Exposes the theme tokens as utilities, such as `bg-surface` and `text-brand`. */
+@theme inline {
+  --color-*: initial;
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-field: var(--field);
+  --color-text: var(--text);
+  --color-muted: var(--text-muted);
+  --color-line: var(--line);
+  --color-control: var(--control);
+  --color-brand: var(--brand);
+  --color-on-brand: var(--on-brand);
+  --color-accent: var(--accent);
+  --color-danger: var(--danger);
+  --color-scrim: var(--scrim);
+  --font-sans: 'Epilogue', ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-display);
+  --radius-card: var(--radius);
+  --radius-field: calc(var(--radius) * 0.6);
+}
+
+@layer base {
+  body {
+    min-height: 100dvh;
+    background: var(--canvas);
+    color: var(--text);
+    font-family: var(--font-sans);
+  }
+
+  /* A fixed layer, because iOS repaints fixed backgrounds badly while scrolling. */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background:
+      radial-gradient(90% 60% at 0% 0%, var(--glow-start), transparent 70%),
+      radial-gradient(80% 60% at 100% 10%, var(--glow-end), transparent 70%);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+
+  /* Keeps focused fields clear of the pinned Send button. */
+  html {
+    scroll-padding-bottom: 8rem;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--brand);
+    outline-offset: 3px;
+  }
+
+  /* Receives focus after navigation so screen readers announce the page. */
+  h1:focus {
+    outline: none;
+  }
+
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+}
+
+@utility animate-bench {
+  animation: bench 220ms ease-out;
+}
+
+@keyframes bench {
+  from {
+    opacity: 0;
+    transform: translateY(-0.75rem) scale(1.08);
+  }
+}
+
+@utility animate-pop {
+  animation: pop 450ms cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
