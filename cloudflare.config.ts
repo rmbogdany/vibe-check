@@ -4,6 +4,7 @@ import packageJson from './package.json' with { type: 'json' }
 export default defineConfig({
   worker: {
     name: 'vibe-check',
+    domains: ['vibes.rachaelbogdany.com'],
     compatibilityDate: '2026-12-01',
     compatibilityFlags: ['nodejs_compat'],
     entrypoint: './src/server.ts',
