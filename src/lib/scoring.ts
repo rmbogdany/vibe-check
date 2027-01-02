@@ -7,9 +7,14 @@ export type Standing = {
 }
 
 /**
- * Borda count: on a ballot ranking N options, first place earns N−1 points and
- * last place earns 0. Vetoes earn nothing, and options with vetoes sort last.
+ * In a poll of N options, 1st place earns N points, 2nd earns N−1, and so on.
+ * A place is worth the same on every ballot, whatever else that person vetoed.
  */
+function pointsAt(position: number, { ranked, vetoed }: Ballot) {
+  return ranked.length + vetoed.length - position
+}
+
+/** Adds up each option's points. Vetoes earn nothing, and options with vetoes sort last. */
 export function rankOptions(
   options: PollOption[],
   ballots: Ballot[],
@@ -18,9 +23,10 @@ export function rankOptions(
     .map((option) => {
       let score = 0
       let vetoes = 0
-      for (const { ranked, vetoed } of ballots) {
+      for (const ballot of ballots) {
+        const { ranked, vetoed } = ballot
         const position = ranked.findIndex((c) => c.optionId === option.id)
-        if (position >= 0) score += ranked.length - 1 - position
+        if (position >= 0) score += pointsAt(position, ballot)
         if (vetoed.some((c) => c.optionId === option.id)) vetoes += 1
       }
       return { option, score, vetoes }
@@ -108,4 +114,15 @@ function beats(a: Standing, b: Standing, ballots: Ballot[]) {
     lead += Math.sign(place(b) - place(a))
   }
   return lead > 0
+}
+
+/** Each vote that ranked an option, best first: its place, from 1, and the points it earned. */
+export function votesFor(optionId: string, ballots: Ballot[]) {
+  return ballots
+    .flatMap((ballot) => {
+      const position = ballot.ranked.findIndex((c) => c.optionId === optionId)
+      if (position < 0) return []
+      return [{ place: position + 1, points: pointsAt(position, ballot) }]
+    })
+    .sort((a, b) => a.place - b.place)
 }
