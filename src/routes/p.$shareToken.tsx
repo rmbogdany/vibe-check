@@ -133,8 +133,8 @@ function RespondPage() {
         maxLength={LIMITS.name}
         onChange={(event) => update({ name: event.target.value })}
       />
-      {/* Pinned, so sending is always in thumb's reach. */}
-      <div className="sticky bottom-0 z-20 -mx-4 mt-6 space-y-3 bg-linear-to-t from-canvas from-70% to-transparent px-4 pt-8 pb-5">
+      {/* Pinned, so sending is in thumb's reach, unless zoom or a sideways phone leaves too little room. */}
+      <div className="bottom-0 z-20 [@media(min-height:30rem)]:sticky -mx-4 mt-6 space-y-3 bg-linear-to-t from-canvas from-70% to-transparent px-4 pt-8 pb-5">
         {error && <Alert>{error}</Alert>}
         {draft.ranked.length === 0 ? (
           <p role="status" className="py-4 text-center font-semibold">

@@ -78,7 +78,7 @@ Cloudflare's free plan allows 10ms of server CPU for each request. In local test
 - Keyboard focus and screen reader announcements follow each change, such as moving an option or sending a vote.
 - Animations are cut when someone's device asks for reduced motion.
 - Tests fail if a theme's text, controls or graph colors fall below WCAG AA contrast.
-- An automated check with axe in January 2027 found no violations on the main pages, in all three themes.
+- Browser tests run axe on the main screens in all three themes, vote using only the keyboard, and check that pages still fit at 320px wide and 200% zoom.
 
 ## Under the hood
 

@@ -23,7 +23,7 @@ export function ShareLink({ path, title }: { path: string; title: string }) {
         onFocus={(event) => event.target.select()}
         className="min-h-12 w-full rounded-field border border-control bg-field px-4 text-base text-ellipsis"
       />
-      <div className="mt-3 flex gap-3">
+      <div className="mt-3 flex flex-wrap gap-3 whitespace-nowrap">
         <CopyButton
           status={status}
           variant={canShare ? 'secondary' : 'primary'}

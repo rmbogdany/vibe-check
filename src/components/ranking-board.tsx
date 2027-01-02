@@ -144,10 +144,12 @@ export function RankingBoard({
                   type="button"
                   data-focus={`restore-${id}`}
                   onClick={() => restore(id)}
-                  className="flex min-h-11 max-w-full items-center gap-2 rounded-full border border-control px-4 text-left text-sm text-muted transition hover:text-text"
+                  className="flex min-h-11 max-w-full items-center gap-2 rounded-3xl border border-control px-4 py-2 text-left text-sm text-muted transition hover:text-text"
                 >
                   <span className="sr-only">Put back </span>
-                  <span className="truncate line-through">{label(id)}</span>
+                  <span className="min-w-0 break-words line-through">
+                    {label(id)}
+                  </span>
                   <Undo2 aria-hidden className="size-4 shrink-0" />
                 </button>
                 <TextField

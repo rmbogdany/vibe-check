@@ -320,9 +320,9 @@ function Votes({
           return (
             <li
               key={index}
-              className="flex max-w-full items-center gap-2 rounded-full border border-line bg-field px-3 py-1 text-sm"
+              className="flex max-w-full items-center gap-2 rounded-2xl border border-line bg-field px-3 py-1 text-sm"
             >
-              <span className="truncate">{nameOf(response)}</span>
+              <span className="min-w-0 break-words">{nameOf(response)}</span>
               {position >= 0 ? (
                 <span className="font-bold tabular-nums">
                   <span className="sr-only">ranked it </span>#{position + 1}
