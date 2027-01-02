@@ -53,7 +53,7 @@ export function DeletePoll({
           <Button
             variant="danger"
             className="flex-1"
-            disabled={deleting}
+            busy={deleting}
             onClick={confirm}
           >
             {deleting ? 'Deleting…' : 'Delete'}

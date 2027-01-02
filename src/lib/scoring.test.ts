@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { Ballot, PollOption, TiePick } from './polls'
-import { decide, pickLeaders, rankOptions, votesFor } from './scoring'
+import {
+  decide,
+  pickLeaders,
+  rankOptions,
+  votesByPlace,
+  votesFor,
+} from './scoring'
 
 const options: PollOption[] = ['a', 'b', 'c'].map((id) => ({
   id,
@@ -157,5 +163,20 @@ describe('votesFor', () => {
       const points = votesFor(option.id, ballots).map((vote) => vote.points)
       expect(points.reduce((a, b) => a + b, 0)).toBe(score)
     }
+  })
+})
+
+describe('votesByPlace', () => {
+  it('totals votes and points, folding low places into the last group', () => {
+    const votes = votesFor('a', [ballot('abc'), ballot('bac'), ballot('bca')])
+    expect(votesByPlace(votes, 3)).toEqual([
+      { votes: 1, points: 3 },
+      { votes: 1, points: 2 },
+      { votes: 1, points: 1 },
+    ])
+    expect(votesByPlace(votes, 2)).toEqual([
+      { votes: 1, points: 3 },
+      { votes: 2, points: 3 },
+    ])
   })
 })

@@ -101,7 +101,8 @@ describe('responses', () => {
     const sent = response()
     await addResponse(db, tokens.shareToken, sent, NOW)
     const results = await findResults(db, tokens.resultsToken, NOW)
-    expect(results?.responses).toEqual([{ ...sent, submittedAt: NOW }])
+    const { id: _secret, ...visible } = sent
+    expect(results?.responses).toEqual([visible])
   })
 
   it('counts a retried send once', async () => {
@@ -109,6 +110,31 @@ describe('responses', () => {
     await addResponse(db, tokens.shareToken, sent, NOW)
     await addResponse(db, tokens.shareToken, sent, NOW)
     expect(storedResponses()).toBe(1)
+  })
+
+  it('replaces an edited vote, keeping its place in the list', async () => {
+    const sent = response()
+    await addResponse(db, tokens.shareToken, sent, NOW)
+    await addResponse(db, tokens.shareToken, response({ name: 'Bo' }), NOW + 1)
+    const edited = {
+      ...sent,
+      name: 'Ana B',
+      ranked: [{ optionId: 'option-1', note: null }],
+      vetoed: [{ optionId: 'option-2', note: 'closed' }],
+    }
+    await addResponse(db, tokens.shareToken, edited, NOW + 2)
+    const results = await findResults(db, tokens.resultsToken, NOW)
+    expect(results?.responses.map((r) => r.name)).toEqual(['Ana B', 'Bo'])
+    expect(results?.responses[0]?.vetoed).toEqual(edited.vetoed)
+  })
+
+  it("can't edit a vote through another poll", async () => {
+    const sent = response()
+    await addResponse(db, tokens.shareToken, sent, NOW)
+    const other = await createPoll(db, poll, NOW)
+    await addResponse(db, other.shareToken, { ...sent, name: 'Mallory' }, NOW)
+    const results = await findResults(db, tokens.resultsToken, NOW)
+    expect(results?.responses.map((r) => r.name)).toEqual(['Ana'])
   })
 
   it('rejects an incomplete ballot', async () => {
@@ -199,9 +225,9 @@ describe('deletion', () => {
 
   it('hides an expired poll, then purges it', async () => {
     expect(await findPoll(db, tokens.shareToken, EXPIRED)).toBeNull()
-    await expect(
-      addResponse(db, tokens.shareToken, response(), EXPIRED),
-    ).rejects.toThrow('no longer exists')
+    expect(await addResponse(db, tokens.shareToken, response(), EXPIRED)).toBe(
+      false,
+    )
 
     await deleteExpiredPolls(db, EXPIRED - 1)
     expect(storedResponses()).toBe(1)

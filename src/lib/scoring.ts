@@ -126,3 +126,21 @@ export function votesFor(optionId: string, ballots: Ballot[]) {
     })
     .sort((a, b) => a.place - b.place)
 }
+
+/**
+ * Adds up an option's votes by place: 1st, 2nd and so on, with every place from
+ * `groups` down counted together in the last group.
+ */
+export function votesByPlace(
+  votes: ReturnType<typeof votesFor>,
+  groups: number,
+) {
+  const totals = Array.from({ length: groups }, () => ({ votes: 0, points: 0 }))
+  for (const { place, points } of votes) {
+    const group = totals[Math.min(place, groups) - 1]
+    if (!group) continue
+    group.votes += 1
+    group.points += points
+  }
+  return totals
+}

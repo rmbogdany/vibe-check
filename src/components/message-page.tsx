@@ -17,6 +17,20 @@ export function NotFoundPage() {
   )
 }
 
+/** For a poll that disappeared while someone was filling it in. */
+export function PollGonePage() {
+  return (
+    <Page
+      title="This poll is gone."
+      intro="It expired or its creator deleted it before your vote arrived, so there's nothing left to send."
+    >
+      <Link to="/" className={buttonStyle('primary')}>
+        Make a poll
+      </Link>
+    </Page>
+  )
+}
+
 export function ErrorPage({ error }: { error: unknown }) {
   const router = useRouter()
   return (

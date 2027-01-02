@@ -3,24 +3,29 @@ import {
   createFileRoute,
   notFound,
   useHydrated,
-  useRouter,
 } from '@tanstack/react-router'
-import { Check, Copy, RefreshCw } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { BookmarkHint } from '#/components/bookmark-hint'
-import { Button, IconButton, buttonStyle } from '#/components/button'
+import { IconButton, buttonStyle } from '#/components/button'
+import { CopyButton, CopyStatus } from '#/components/copy-button'
 import { DeletePoll } from '#/components/delete-poll'
 import { Card, Page } from '#/components/page'
 import { Standings, Verdict } from '#/components/results'
 import { ShareLink } from '#/components/share-link'
+import { focusHeading } from '#/lib/focus-heading'
 import { plural } from '#/lib/format'
 import { retentionLabel } from '#/lib/polls'
 import type { PollResults } from '#/lib/polls'
 import { decide } from '#/lib/scoring'
+import { useResults } from '#/lib/use-results'
 import { useShare } from '#/lib/use-share'
 import { getResults } from '#/server/polls.functions'
 
 export const Route = createFileRoute('/results/$resultsToken')({
+  // The browser draws this page. For a big poll, drawing it on the server would
+  // use more than the 10ms of CPU that Cloudflare's free plan allows.
+  ssr: 'data-only',
   loader: async ({ params }) => {
     const results = await getResults({ data: params.resultsToken })
     if (!results) throw notFound()
@@ -28,7 +33,11 @@ export const Route = createFileRoute('/results/$resultsToken')({
   },
   head: ({ loaderData }) => ({
     meta: [
-      { title: `Results: ${loaderData?.title ?? 'Vibe Check'}` },
+      {
+        title: loaderData
+          ? `Results: ${loaderData.title}`
+          : 'Results unavailable · Vibe Check',
+      },
       { name: 'robots', content: 'noindex' },
     ],
   }),
@@ -48,7 +57,7 @@ function DeletedPage() {
   // The button that had focus is gone, so tell screen readers what happened.
   useEffect(() => {
     document.title = 'Poll deleted · Vibe Check'
-    document.querySelector('h1')?.focus()
+    focusHeading()
   }, [])
   return (
     <Page
@@ -64,11 +73,16 @@ function DeletedPage() {
 
 function PollPage({ onDeleted }: { onDeleted: () => void }) {
   const { resultsToken } = Route.useParams()
-  const poll = Route.useLoaderData()
+  const {
+    results: poll,
+    outdated,
+    refresh,
+  } = useResults(resultsToken, Route.useLoaderData())
+  if (!poll) throw notFound()
+
   const manage = (
     <ManagePoll poll={poll} resultsToken={resultsToken} onDeleted={onDeleted} />
   )
-  useRefreshOnReturn()
 
   if (poll.responses.length === 0) {
     return (
@@ -87,7 +101,13 @@ function PollPage({ onDeleted }: { onDeleted: () => void }) {
     <Page
       wide
       title={poll.title}
-      intro={<ResponseCount count={poll.responses.length} />}
+      intro={
+        <ResponseCount
+          count={poll.responses.length}
+          outdated={outdated}
+          refresh={refresh}
+        />
+      }
     >
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-10">
         <div className="lg:col-span-2">
@@ -96,6 +116,7 @@ function PollPage({ onDeleted }: { onDeleted: () => void }) {
             outcome={outcome}
             responses={poll.responses}
             resultsToken={resultsToken}
+            refresh={refresh}
           />
         </div>
         <Standings outcome={outcome} responses={poll.responses} />
@@ -110,8 +131,6 @@ function PollPage({ onDeleted }: { onDeleted: () => void }) {
 
 /** Nothing else leads back here, so ask people to keep the address before they leave. */
 function SaveResults() {
-  const url = useHydrated() ? window.location.href : ''
-  const { status, copy } = useShare({ url })
   return (
     <Card>
       <h2 className="text-2xl">Save this page</h2>
@@ -120,22 +139,25 @@ function SaveResults() {
         to yourself.
       </p>
       <BookmarkHint className="mt-4" />
-      <Button className="mt-4" onClick={copy}>
-        {status === 'copied' ? (
-          <Check aria-hidden className="size-4" />
-        ) : (
-          <Copy aria-hidden className="size-4" />
-        )}
-        {status === 'copied' ? 'Copied' : 'Copy address'}
-      </Button>
-      <p role="status" className="text-sm text-muted">
-        {status === 'copied' && (
-          <span className="sr-only">Address copied.</span>
-        )}
-        {status === 'blocked' &&
-          "Your browser blocked copying. Copy this page's address from the address bar instead."}
-      </p>
+      <CopyAddress className="mt-4" />
     </Card>
+  )
+}
+
+function CopyAddress({ className }: { className?: string }) {
+  const url = useHydrated() ? window.location.href : ''
+  const { status, copy } = useShare({ url })
+  return (
+    <div className={className}>
+      <CopyButton status={status} onClick={copy}>
+        Copy address
+      </CopyButton>
+      <CopyStatus
+        status={status}
+        copied="Address copied."
+        blocked="Your browser blocked copying. Copy this page's address from the address bar instead."
+      />
+    </div>
   )
 }
 
@@ -148,6 +170,8 @@ function SharePoll({ poll, heading }: { poll: PollResults; heading: string }) {
         to="/p/$shareToken"
         params={{ shareToken: poll.shareToken }}
         target="_blank"
+        // The respond page must never learn this page's address.
+        rel="noreferrer"
         className="mt-2 -mb-2 flex min-h-11 w-fit items-center text-sm font-semibold text-brand underline-offset-4 hover:underline"
       >
         Add your own vote
@@ -173,25 +197,36 @@ function ManagePoll({
         Keep this page's address to yourself: anyone who has it can see the
         results and delete the poll. {retentionLabel(poll.expiresAt)}.
       </p>
+      {poll.responses.length > 0 && <CopyAddress className="mb-3" />}
       <DeletePoll resultsToken={resultsToken} onDeleted={onDeleted} />
     </section>
   )
 }
 
-function ResponseCount({ count }: { count: number }) {
-  const router = useRouter()
+function ResponseCount({
+  count,
+  outdated,
+  refresh,
+}: {
+  count: number
+  outdated: boolean
+  refresh: () => Promise<boolean>
+}) {
   const [refreshing, setRefreshing] = useState(false)
 
-  const refresh = async () => {
+  const onRefresh = async () => {
     setRefreshing(true)
-    await router.invalidate()
+    await refresh()
     setRefreshing(false)
   }
 
   return (
     <div className="flex flex-wrap items-center gap-x-2">
-      <p role="status">{plural(count, 'vote')} so far</p>
-      <IconButton label="Refresh votes" onClick={refresh} disabled={refreshing}>
+      <p role="status">
+        {plural(count, 'vote')} so far
+        {outdated && ". Couldn't check for new ones."}
+      </p>
+      <IconButton label="Refresh votes" onClick={onRefresh} busy={refreshing}>
         <RefreshCw
           aria-hidden
           className={`size-4 ${refreshing ? 'animate-spin' : ''}`}
@@ -200,16 +235,4 @@ function ResponseCount({ count }: { count: number }) {
       <BookmarkHint className="basis-full text-sm" />
     </div>
   )
-}
-
-/** Loads new votes when someone comes back from the group chat. */
-function useRefreshOnReturn() {
-  const router = useRouter()
-  useEffect(() => {
-    const refresh = () => {
-      if (document.visibilityState === 'visible') void router.invalidate()
-    }
-    document.addEventListener('visibilitychange', refresh)
-    return () => document.removeEventListener('visibilitychange', refresh)
-  }, [router])
 }

@@ -1,6 +1,8 @@
 import { useHydrated } from '@tanstack/react-router'
 import { useState } from 'react'
 
+export type ShareStatus = 'idle' | 'copied' | 'blocked'
+
 /** Copies text, or opens the device's share sheet where there is one. */
 export function useShare(data: {
   title?: string
@@ -8,15 +10,18 @@ export function useShare(data: {
   url?: string
 }) {
   const hydrated = useHydrated()
-  const [status, setStatus] = useState<'idle' | 'copied' | 'blocked'>('idle')
+  const content = data.url ?? data.text ?? ''
+  const [last, setLast] = useState<{ content: string; status: ShareStatus }>()
+  // "Copied" stops being true when there's something new to copy.
+  const status = last?.content === content ? last.status : 'idle'
   const canShare = hydrated && 'share' in navigator
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(data.url ?? data.text ?? '')
-      setStatus('copied')
+      await navigator.clipboard.writeText(content)
+      setLast({ content, status: 'copied' })
     } catch {
-      setStatus('blocked')
+      setLast({ content, status: 'blocked' })
     }
   }
 

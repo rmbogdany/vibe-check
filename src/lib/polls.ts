@@ -38,7 +38,8 @@ export type Ballot = { ranked: Choice[]; vetoed: Choice[] }
 
 export type NewResponse = Ballot & { id: string; name: string | null }
 
-export type PollResponse = NewResponse & { submittedAt: number }
+/** A response as the results page sees it. Its id stays on the server, because it can edit the vote. */
+export type PollResponse = Ballot & { name: string | null }
 
 /** A random pick, and the tied options it was made from. It lapses if the tie changes. */
 export type TiePick = { optionId: string; tied: string[] }
@@ -49,8 +50,18 @@ export type PollResults = Poll & {
   responses: PollResponse[]
 }
 
+/** Where in the new poll form a problem is. */
+export type OptionProblem = { index: number; field: 'label' | 'url' }
+
 /** A problem worth explaining to the user. Any other error is hidden behind a generic message. */
-export class PollError extends Error {}
+export class PollError extends Error {
+  constructor(
+    message: string,
+    readonly problem?: OptionProblem,
+  ) {
+    super(message)
+  }
+}
 
 export function retentionLabel(expiresAt: number, now = Date.now()) {
   const days = Math.ceil((expiresAt - now) / DAY_MS)

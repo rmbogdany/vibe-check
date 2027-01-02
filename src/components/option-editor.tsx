@@ -1,7 +1,8 @@
 import { ChevronDown, X } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useId } from 'react'
 import type { KeyboardEvent } from 'react'
 import { LIMITS } from '#/lib/polls'
+import type { OptionProblem } from '#/lib/polls'
 import { IconButton } from './button'
 import { TextField } from './text-field'
 
@@ -10,6 +11,8 @@ export type OptionFields = {
   label: string
   description: string
   url: string
+  /** Whether the description and link are showing. */
+  open: boolean
 }
 
 export function OptionEditor({
@@ -17,6 +20,8 @@ export function OptionEditor({
   number,
   required,
   autoFocus,
+  invalid,
+  errorId,
   onChange,
   onEnter,
   onRemove,
@@ -25,12 +30,19 @@ export function OptionEditor({
   number: number
   required: boolean
   autoFocus: boolean
+  /** The field to mark as needing a fix, which `errorId` explains. */
+  invalid?: OptionProblem['field']
+  errorId: string
   onChange: (changes: Partial<OptionFields>) => void
   onEnter: () => void
   onRemove?: () => void
 }) {
   const detailsId = useId()
-  const [open, setOpen] = useState(false)
+  const { open } = option
+  const problemProps = (field: OptionProblem['field']) =>
+    invalid === field
+      ? { 'aria-invalid': true, 'aria-describedby': errorId }
+      : {}
 
   const onKeyDown = (event: KeyboardEvent) => {
     // While composing Japanese or Chinese text, Enter confirms the word.
@@ -56,6 +68,7 @@ export function OptionEditor({
           autoFocus={autoFocus}
           enterKeyHint="next"
           data-option={option.key}
+          {...problemProps('label')}
           className="min-w-0 flex-1"
           value={option.label}
           maxLength={LIMITS.label}
@@ -67,7 +80,7 @@ export function OptionEditor({
           label={`Details for option ${number}`}
           aria-expanded={open}
           aria-controls={detailsId}
-          onClick={() => setOpen(!open)}
+          onClick={() => onChange({ open: !open })}
         >
           <ChevronDown
             aria-hidden
@@ -96,6 +109,8 @@ export function OptionEditor({
           label="Link"
           optional
           inputMode="url"
+          data-link={option.key}
+          {...problemProps('url')}
           autoCapitalize="none"
           placeholder="Menu, tickets, listing…"
           value={option.url}

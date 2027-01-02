@@ -2,10 +2,10 @@ import { Trophy } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { plural } from '#/lib/format'
 import type { Ballot } from '#/lib/polls'
-import { votesFor } from '#/lib/scoring'
+import { votesByPlace, votesFor } from '#/lib/scoring'
 import type { Standing } from '#/lib/scoring'
 
-const COLORS = ['bg-brand', 'bg-brand/45', 'bg-line']
+const COLORS = ['bg-brand', 'bg-place-2', 'bg-place-3']
 
 /** Above this, blocks would get too thin to tell apart, so each color becomes one slice. */
 const MAX_BLOCKS = 12
@@ -54,21 +54,12 @@ export function ResultsGraph({
             const { option, score, vetoes } = standing
             const won = !allVetoed && leaders.includes(standing)
             const votes = votesFor(option.id, ballots)
-            const slices = key
-              .map((name, index) => {
-                const inPlace = votes.filter(
-                  ({ place }) => Math.min(place, 3) === index + 1,
-                )
-                return {
-                  name,
-                  color: COLORS[index] ?? '',
-                  votes: inPlace.length,
-                  points: inPlace.reduce(
-                    (total, vote) => total + vote.points,
-                    0,
-                  ),
-                }
-              })
+            const slices = votesByPlace(votes, key.length)
+              .map((group, index) => ({
+                ...group,
+                name: key[index] ?? '',
+                color: COLORS[index] ?? '',
+              }))
               .filter((slice) => slice.votes > 0)
             const width = (score / highest) * 100
             return (

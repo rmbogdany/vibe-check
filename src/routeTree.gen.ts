@@ -10,12 +10,18 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as SplatRouteImport } from './routes/$'
 import { Route as PShareTokenRouteImport } from './routes/p.$shareToken'
 import { Route as ResultsResultsTokenRouteImport } from './routes/results.$resultsToken'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SplatRoute = SplatRouteImport.update({
+  id: '/$',
+  path: '/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PShareTokenRoute = PShareTokenRouteImport.update({
@@ -31,30 +37,34 @@ const ResultsResultsTokenRoute = ResultsResultsTokenRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/$': typeof SplatRoute
   '/p/$shareToken': typeof PShareTokenRoute
   '/results/$resultsToken': typeof ResultsResultsTokenRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/$': typeof SplatRoute
   '/p/$shareToken': typeof PShareTokenRoute
   '/results/$resultsToken': typeof ResultsResultsTokenRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/$': typeof SplatRoute
   '/p/$shareToken': typeof PShareTokenRoute
   '/results/$resultsToken': typeof ResultsResultsTokenRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/p/$shareToken' | '/results/$resultsToken'
+  fullPaths: '/' | '/$' | '/p/$shareToken' | '/results/$resultsToken'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/p/$shareToken' | '/results/$resultsToken'
-  id: '__root__' | '/' | '/p/$shareToken' | '/results/$resultsToken'
+  to: '/' | '/$' | '/p/$shareToken' | '/results/$resultsToken'
+  id: '__root__' | '/' | '/$' | '/p/$shareToken' | '/results/$resultsToken'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  SplatRoute: typeof SplatRoute
   PShareTokenRoute: typeof PShareTokenRoute
   ResultsResultsTokenRoute: typeof ResultsResultsTokenRoute
 }
@@ -66,6 +76,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$': {
+      id: '/$'
+      path: '/$'
+      fullPath: '/$'
+      preLoaderRoute: typeof SplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/p/$shareToken': {
@@ -87,6 +104,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  SplatRoute: SplatRoute,
   PShareTokenRoute: PShareTokenRoute,
   ResultsResultsTokenRoute: ResultsResultsTokenRoute,
 }

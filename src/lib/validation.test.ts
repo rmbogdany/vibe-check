@@ -54,6 +54,23 @@ describe('parseNewPoll', () => {
     ).toThrow("Option 4 can't be empty.")
   })
 
+  it('points to the option and field that need fixing', () => {
+    const problemWith = (option: object) => {
+      try {
+        parseNewPoll({ ...poll, options: [...poll.options, option] })
+      } catch (error) {
+        return error
+      }
+    }
+    expect(problemWith({ label: 'Pho', url: 'nope' })).toMatchObject({
+      message: 'Option 3: "nope" doesn\'t look like a web link.',
+      problem: { index: 2, field: 'url' },
+    })
+    expect(problemWith({ label: '', url: 'pho.com' })).toMatchObject({
+      problem: { index: 2, field: 'label' },
+    })
+  })
+
   it.each([
     ['no input', undefined],
     ['a blank title', { ...poll, title: '  ' }],

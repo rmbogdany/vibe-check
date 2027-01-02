@@ -23,12 +23,7 @@ type PollRow = {
   pick: string | null
 }
 
-type ResponseRow = {
-  id: string
-  name: string | null
-  ballot: string
-  submitted_at: number
-}
+type ResponseRow = { name: string | null; ballot: string }
 
 /** 128 random bits as 22 URL-safe characters. */
 function newToken() {
@@ -110,7 +105,9 @@ export async function findResults(
 
 async function loadResults(db: D1Database, row: PollRow): Promise<PollResults> {
   const { results } = await db
-    .prepare('SELECT * FROM responses WHERE poll_id = ? ORDER BY submitted_at')
+    .prepare(
+      'SELECT name, ballot FROM responses WHERE poll_id = ? ORDER BY submitted_at',
+    )
     .bind(row.id)
     .all<ResponseRow>()
   return {
@@ -119,13 +116,12 @@ async function loadResults(db: D1Database, row: PollRow): Promise<PollResults> {
     pick: toPick(row),
     responses: results.map((response) => ({
       ...(JSON.parse(response.ballot) as Ballot),
-      id: response.id,
       name: response.name,
-      submittedAt: response.submitted_at,
     })),
   }
 }
 
+/** Saves a response, or replaces it if its sender edited it. Returns false if the poll is gone. */
 export async function addResponse(
   db: D1Database,
   shareToken: string,
@@ -133,10 +129,10 @@ export async function addResponse(
   now = Date.now(),
 ) {
   const poll = await findRow(db, 'share_token', shareToken, now)
-  if (!poll) throw new PollError('This poll no longer exists.')
+  if (!poll) return false
   assertCompleteBallot(toPoll(poll).options, { ranked, vetoed })
 
-  // Leaves out this response, so retrying a saved one works even on a full poll.
+  // Leaves out this response, so resending a saved one works even on a full poll.
   const count = await db
     .prepare(
       'SELECT count(*) AS total FROM responses WHERE poll_id = ? AND id <> ?',
@@ -150,10 +146,13 @@ export async function addResponse(
   await db
     .prepare(
       `INSERT INTO responses (id, poll_id, name, ballot, submitted_at)
-       VALUES (?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`,
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (id) DO UPDATE SET name = excluded.name, ballot = excluded.ballot
+       WHERE poll_id = excluded.poll_id`,
     )
     .bind(id, poll.id, name, JSON.stringify({ ranked, vetoed }), now)
     .run()
+  return true
 }
 
 /** Picks a winner at random, unless the tie is already settled. */

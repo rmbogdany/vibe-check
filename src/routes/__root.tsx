@@ -9,6 +9,7 @@ import {
 import { useEffect } from 'react'
 import type { ReactNode } from 'react'
 import { ThemeSelect } from '#/components/theme-select'
+import { focusHeading } from '#/lib/focus-heading'
 import { getTheme, toThemeId } from '#/lib/themes'
 import appCss from '#/styles/app.css?url'
 
@@ -87,7 +88,7 @@ function useFocusHeadingAfterNavigation() {
   useEffect(
     () =>
       router.subscribe('onRendered', ({ fromLocation, pathChanged }) => {
-        if (fromLocation && pathChanged) document.querySelector('h1')?.focus()
+        if (fromLocation && pathChanged) focusHeading()
       }),
     [router],
   )

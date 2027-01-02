@@ -2,10 +2,12 @@ import { Link, createFileRoute, notFound } from '@tanstack/react-router'
 import { useState } from 'react'
 import { BallotSummary } from '#/components/ballot-summary'
 import { BigButton, Button, buttonStyle } from '#/components/button'
+import { PollGonePage } from '#/components/message-page'
 import { Alert, Page } from '#/components/page'
 import { RankingBoard } from '#/components/ranking-board'
 import { TextField } from '#/components/text-field'
 import { errorMessage } from '#/lib/error-message'
+import { focusHeading } from '#/lib/focus-heading'
 import { LIMITS } from '#/lib/polls'
 import { useBallot } from '#/lib/use-ballot'
 import { getPoll, submitResponse } from '#/server/polls.functions'
@@ -18,7 +20,7 @@ export const Route = createFileRoute('/p/$shareToken')({
   },
   // Names the poll in the preview that chat apps show for the link.
   head: ({ loaderData }) => {
-    const title = loaderData ? `${loaderData.title} · Vibe Check` : 'Vibe Check'
+    const title = `${loaderData?.title ?? 'Poll unavailable'} · Vibe Check`
     const description = "Rank the options and veto your hard no's."
     return {
       meta: [
@@ -33,10 +35,6 @@ export const Route = createFileRoute('/p/$shareToken')({
   component: RespondPage,
 })
 
-/** The pressed button is about to disappear, so move screen readers to the new page. */
-const focusHeading = () =>
-  requestAnimationFrame(() => document.querySelector('h1')?.focus())
-
 function RespondPage() {
   const { shareToken } = Route.useParams()
   const poll = Route.useLoaderData()
@@ -45,6 +43,7 @@ function RespondPage() {
     poll.options.map((option) => option.id),
   )
   const [sending, setSending] = useState(false)
+  const [gone, setGone] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const { id, draft, name, sent } = ballot
 
@@ -56,7 +55,7 @@ function RespondPage() {
       note: draft.notes[optionId] ?? null,
     })
     try {
-      await submitResponse({
+      const { saved } = await submitResponse({
         data: {
           shareToken,
           response: {
@@ -67,7 +66,8 @@ function RespondPage() {
           },
         },
       })
-      update({ sent: true })
+      if (saved) update({ sent: true })
+      else setGone(true)
       window.scrollTo(0, 0)
       focusHeading()
     } catch (cause) {
@@ -77,6 +77,8 @@ function RespondPage() {
     }
   }
 
+  if (gone) return <PollGonePage />
+
   if (sent) {
     return (
       <Page
@@ -84,15 +86,21 @@ function RespondPage() {
         intro={
           <p role="status">
             Your ranking for “{poll.title}” is in. Whoever made the poll can see
-            the results.
+            the results. Changed your mind? You can still edit it.
           </p>
         }
       >
         <BallotSummary options={poll.options} draft={draft} />
         <div className="mt-6 flex flex-wrap gap-3">
-          <Link to="/" className={buttonStyle('primary')}>
-            Make your own poll
-          </Link>
+          <Button
+            variant="primary"
+            onClick={() => {
+              update({ sent: false })
+              focusHeading()
+            }}
+          >
+            Edit my vote
+          </Button>
           <Button
             onClick={() => {
               reset()
@@ -101,6 +109,9 @@ function RespondPage() {
           >
             Someone else's turn on this phone
           </Button>
+          <Link to="/" className={buttonStyle('secondary')}>
+            Make your own poll
+          </Link>
         </div>
       </Page>
     )
@@ -130,7 +141,7 @@ function RespondPage() {
             Rough crowd. Leave at least one alive.
           </p>
         ) : (
-          <BigButton disabled={sending} onClick={send}>
+          <BigButton busy={sending} onClick={send}>
             {sending ? 'Sending…' : 'Send my vibes'}
           </BigButton>
         )}

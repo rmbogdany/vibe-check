@@ -1,21 +1,29 @@
 import { LIMITS, PollError } from './polls'
-import type { Choice, NewPoll, NewResponse, PollOption } from './polls'
+import type {
+  Choice,
+  NewPoll,
+  NewResponse,
+  OptionProblem,
+  PollOption,
+} from './polls'
 
 /** Turns untrusted input into typed data, or throws a PollError that says what to fix. */
 
 const TOKEN = /^[A-Za-z0-9_-]{22}$/
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 
+const invalidRequest = () => new PollError('That request was not valid.')
+
 function record(value: unknown): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    throw new PollError('That request was not valid.')
+    throw invalidRequest()
   }
   return value as Record<string, unknown>
 }
 
 function list(value: unknown, max: number): unknown[] {
   if (!Array.isArray(value) || value.length > max) {
-    throw new PollError('That request was not valid.')
+    throw invalidRequest()
   }
   return value
 }
@@ -26,8 +34,7 @@ function optionalText(
   max: number,
 ): string | null {
   if (value === null || value === undefined) return null
-  if (typeof value !== 'string')
-    throw new PollError('That request was not valid.')
+  if (typeof value !== 'string') throw invalidRequest()
   const text = value.trim()
   if (text.length > max) {
     throw new PollError(`${name} can be at most ${max} characters.`)
@@ -35,20 +42,28 @@ function optionalText(
   return text || null
 }
 
-function requiredText(value: unknown, name: string, max: number): string {
+function requiredText(
+  value: unknown,
+  name: string,
+  max: number,
+  problem?: OptionProblem,
+): string {
   const text = optionalText(value, name, max)
-  if (!text) throw new PollError(`${name} can't be empty.`)
+  if (!text) throw new PollError(`${name} can't be empty.`, problem)
   return text
 }
 
 /** Allows only web links, so a poll can't carry a `javascript:` URL. */
-function optionalUrl(value: unknown): string | null {
+function optionalUrl(value: unknown, index: number): string | null {
   const text = optionalText(value, 'A link', LIMITS.url)
   if (!text) return null
   const candidate = /^https?:\/\//i.test(text) ? text : `https://${text}`
   const url = URL.canParse(candidate) ? new URL(candidate) : null
   if (!url || !url.hostname.includes('.')) {
-    throw new PollError(`"${text}" doesn't look like a web link.`)
+    throw new PollError(
+      `Option ${index + 1}: "${text}" doesn't look like a web link.`,
+      { index, field: 'url' },
+    )
   }
   return url.href
 }
@@ -71,7 +86,7 @@ export function parseNewPoll(input: unknown): NewPoll {
         'A description',
         LIMITS.description,
       )
-      const url = optionalUrl(option.url)
+      const url = optionalUrl(option.url, index)
       const name = `Option ${index + 1}`
       if (
         !description &&
@@ -83,7 +98,10 @@ export function parseNewPoll(input: unknown): NewPoll {
       return [
         {
           id: `option-${index + 1}`,
-          label: requiredText(option.label, name, LIMITS.label),
+          label: requiredText(option.label, name, LIMITS.label, {
+            index,
+            field: 'label',
+          }),
           description,
           url,
         },
@@ -114,7 +132,7 @@ export function parseSubmission(input: unknown): {
   const response = record(value)
   if (!isToken(shareToken)) throw new PollError('This poll no longer exists.')
   if (typeof response.id !== 'string' || !UUID.test(response.id)) {
-    throw new PollError('That request was not valid.')
+    throw invalidRequest()
   }
   const ranked = parseChoices(response.ranked)
   if (ranked.length === 0) throw new PollError('Leave at least one option in.')

@@ -48,6 +48,13 @@ describe.each(THEMES)('$name theme', ({ id }) => {
     },
   )
 
+  it('keeps every color in the results graph visible', () => {
+    for (const color of ['brand', 'place-2', 'place-3']) {
+      const ratio = contrast(tokens[color], tokens.surface)
+      expect(ratio, color).toBeGreaterThanOrEqual(CONTROLS)
+    }
+  })
+
   it('keeps button text readable and control outlines visible', () => {
     expect(contrast(tokens['on-brand'], tokens.brand)).toBeGreaterThan(TEXT)
     for (const background of ['canvas', 'surface', 'field']) {

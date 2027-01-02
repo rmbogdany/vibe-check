@@ -61,9 +61,10 @@ export function Card({
   )
 }
 
-export function Alert({ children }: { children: ReactNode }) {
+export function Alert({ id, children }: { id?: string; children: ReactNode }) {
   return (
     <p
+      id={id}
       role="alert"
       className="rounded-field border border-danger p-4 text-sm font-semibold text-danger"
     >

@@ -16,8 +16,10 @@ import { Undo2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { moveOption, restoreOption, vetoOption } from '#/lib/ballot-draft'
 import type { BallotDraft } from '#/lib/ballot-draft'
+import { LIMITS } from '#/lib/polls'
 import type { PollOption } from '#/lib/polls'
 import { RankedOption } from './ranked-option'
+import { TextField } from './text-field'
 
 const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 })
 
@@ -50,6 +52,9 @@ export function RankingBoard({
     onChange(next)
     setAnnouncement(`${label(id)} is now ${to + 1} of ${next.ranked.length}.`)
   }
+
+  const setNote = (id: string, note: string) =>
+    onChange({ ...draft, notes: { ...draft.notes, [id]: note } })
 
   const veto = (id: string) => {
     onChange(vetoOption(draft, id))
@@ -116,9 +121,7 @@ export function RankingBoard({
                 index={index}
                 total={draft.ranked.length}
                 note={draft.notes[id] ?? ''}
-                onNoteChange={(note) =>
-                  onChange({ ...draft, notes: { ...draft.notes, [id]: note } })
-                }
+                onNoteChange={(note) => setNote(id, note)}
                 onMove={(to) => move(id, to)}
                 onVeto={() => veto(id)}
               />
@@ -134,7 +137,7 @@ export function RankingBoard({
             Nothing yet. One veto from anyone knocks an option out.
           </p>
         ) : (
-          <ul className="mt-3 flex flex-wrap gap-2">
+          <ul className="mt-3 space-y-5">
             {draft.vetoed.map((id) => (
               <li key={id} className="max-w-full animate-bench">
                 <button
@@ -147,6 +150,15 @@ export function RankingBoard({
                   <span className="truncate line-through">{label(id)}</span>
                   <Undo2 aria-hidden className="size-4 shrink-0" />
                 </button>
+                <TextField
+                  label="Why not?"
+                  aria-label={`Why not? Your note on ${label(id)} (optional)`}
+                  optional
+                  className="mt-2"
+                  value={draft.notes[id] ?? ''}
+                  maxLength={LIMITS.choiceNote}
+                  onChange={(event) => setNote(id, event.target.value)}
+                />
               </li>
             ))}
           </ul>

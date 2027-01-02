@@ -1,4 +1,4 @@
-import { Link, useHydrated, useRouter } from '@tanstack/react-router'
+import { Link, useHydrated } from '@tanstack/react-router'
 import {
   ChartNoAxesColumn,
   ChevronDown,
@@ -15,7 +15,8 @@ import type { PollResponse } from '#/lib/polls'
 import type { Outcome } from '#/lib/scoring'
 import { useShare } from '#/lib/use-share'
 import { pickWinner } from '#/server/polls.functions'
-import { buttonStyle } from './button'
+import { Button, buttonStyle } from './button'
+import { CopyStatus } from './copy-button'
 import { OptionLink } from './option-link'
 import { Card } from './page'
 import { ResultsGraph } from './results-graph'
@@ -39,11 +40,13 @@ export function Verdict({
   outcome,
   responses,
   resultsToken,
+  refresh,
 }: {
   title: string
   outcome: Outcome
   responses: PollResponse[]
   resultsToken: string
+  refresh: () => Promise<boolean>
 }) {
   const heading = useRef<HTMLHeadingElement>(null)
   const { leaders, settledBy } = outcome
@@ -110,6 +113,7 @@ export function Verdict({
       {tied && (
         <PickForUs
           resultsToken={resultsToken}
+          refresh={refresh}
           onPicked={() => heading.current?.focus()}
         />
       )}
@@ -120,18 +124,16 @@ export function Verdict({
   )
 }
 
-const verdictButton =
-  'inline-flex min-h-11 items-center gap-2 rounded-full bg-on-brand px-5 text-sm font-semibold text-brand focus-visible:outline-on-brand disabled:opacity-60'
-
 /** Settles a tie at random. The server picks and saves it, so reloading can't change it. */
 function PickForUs({
   resultsToken,
+  refresh,
   onPicked,
 }: {
   resultsToken: string
+  refresh: () => Promise<boolean>
   onPicked: () => void
 }) {
-  const router = useRouter()
   const [picking, setPicking] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -140,9 +142,9 @@ function PickForUs({
     setError(null)
     try {
       await pickWinner({ data: resultsToken })
-      await router.invalidate()
       // This button goes away with the tie, so keep keyboard focus nearby.
-      onPicked()
+      if (await refresh()) onPicked()
+      else setError("It's picked, but couldn't be loaded. Try again to see it.")
     } catch (cause) {
       setError(errorMessage(cause))
     }
@@ -151,15 +153,10 @@ function PickForUs({
 
   return (
     <div className="mb-3">
-      <button
-        type="button"
-        onClick={pick}
-        disabled={picking}
-        className={verdictButton}
-      >
+      <Button variant="inverse" onClick={pick} busy={picking}>
         <Dices aria-hidden className="size-4" />
         {picking ? 'Picking…' : 'Pick for us'}
-      </button>
+      </Button>
       {error && (
         <p role="alert" className="mt-3 text-sm">
           {error}
@@ -173,22 +170,15 @@ function ShareResult({ message }: { message: string }) {
   const { status, canShare, copy, share } = useShare({ text: message })
   return (
     <>
-      <button
-        type="button"
-        onClick={canShare ? share : copy}
-        className={verdictButton}
-      >
+      <Button variant="inverse" onClick={canShare ? share : copy}>
         <Share2 aria-hidden className="size-4" />
         {status === 'copied' ? 'Copied for the group chat' : 'Share the result'}
-      </button>
-      <p role="status">
-        {status === 'copied' && <span className="sr-only">Result copied.</span>}
-        {status === 'blocked' && (
-          <span className="mt-3 block text-sm">
-            Your browser blocked copying. Here's the message: {message}
-          </span>
-        )}
-      </p>
+      </Button>
+      <CopyStatus
+        status={status}
+        copied="Result copied."
+        blocked={`Your browser blocked copying. Here's the message: ${message}`}
+      />
     </>
   )
 }
@@ -310,11 +300,12 @@ function Votes({
   optionId: string
   responses: PollResponse[]
 }) {
-  const notes = responses.flatMap((response) =>
+  // Responses only ever get added at the end, so their positions work as keys.
+  const notes = responses.flatMap((response, index) =>
     [...response.ranked, ...response.vetoed]
       .filter((choice) => choice.optionId === optionId && choice.note)
       .map((choice) => ({
-        key: response.id,
+        key: index,
         text: choice.note,
         by: nameOf(response),
       })),
@@ -322,13 +313,13 @@ function Votes({
   const votes = (
     <>
       <ul className="mt-3 flex flex-wrap gap-2">
-        {responses.map((response) => {
+        {responses.map((response, index) => {
           const position = response.ranked.findIndex(
             (choice) => choice.optionId === optionId,
           )
           return (
             <li
-              key={response.id}
+              key={index}
               className="flex max-w-full items-center gap-2 rounded-full border border-line bg-field px-3 py-1 text-sm"
             >
               <span className="truncate">{nameOf(response)}</span>

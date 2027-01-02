@@ -32,7 +32,7 @@ export function TextField({
         id={id}
         // React would wipe anything typed before it takes over the page.
         readOnly={!hydrated}
-        className="min-h-12 w-full rounded-field border border-control bg-field px-4 py-2.5 text-base placeholder:text-muted"
+        className="min-h-12 w-full rounded-field border border-control bg-field px-4 py-2.5 text-base placeholder:text-muted aria-invalid:border-danger"
         {...props}
       />
     </div>

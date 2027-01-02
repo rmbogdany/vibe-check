@@ -63,9 +63,9 @@ export const getResults = createServerFn({ method: 'GET' })
 export const submitResponse = createServerFn({ method: 'POST' })
   .middleware([hideInternalErrors, limitResponding])
   .validator(parseSubmission)
-  .handler(({ data }) =>
-    store.addResponse(env.DB, data.shareToken, data.response),
-  )
+  .handler(async ({ data }) => ({
+    saved: await store.addResponse(env.DB, data.shareToken, data.response),
+  }))
 
 export const deletePoll = createServerFn({ method: 'POST' })
   .middleware([hideInternalErrors, limitResponding])

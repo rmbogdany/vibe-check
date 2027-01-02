@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import type { SubmitEvent } from 'react'
 import { BigButton } from '#/components/button'
 import { ExampleResult } from '#/components/example-result'
@@ -9,7 +9,8 @@ import type { OptionFields } from '#/components/option-editor'
 import { Alert, Card, PageHeader } from '#/components/page'
 import { TextField } from '#/components/text-field'
 import { errorMessage } from '#/lib/error-message'
-import { LIMITS, RETENTION_DAYS } from '#/lib/polls'
+import { LIMITS, PollError, RETENTION_DAYS } from '#/lib/polls'
+import type { OptionProblem } from '#/lib/polls'
 import { parseNewPoll } from '#/lib/validation'
 import { createPoll } from '#/server/polls.functions'
 
@@ -35,6 +36,7 @@ const blankOption = (key: number): OptionFields => ({
   label: '',
   description: '',
   url: '',
+  open: false,
 })
 
 function CreatePollForm() {
@@ -46,7 +48,9 @@ function CreatePollForm() {
   const [note, setNote] = useState('')
   const [options, setOptions] = useState([0, 1, 2].map(blankOption))
   const [submitting, setSubmitting] = useState(false)
+  const errorId = useId()
   const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<OptionProblem | null>(null)
   const isFull = options.length === LIMITS.maxOptions
 
   const updateOption = (key: number, changes: Partial<OptionFields>) =>
@@ -62,6 +66,7 @@ function CreatePollForm() {
 
   const removeOption = (key: number) => {
     setOptions(options.filter((option) => option.key !== key))
+    setProblem(null)
     // The pressed button is about to disappear, so keep keyboard users in place.
     requestAnimationFrame(() => addButton.current?.focus())
   }
@@ -70,21 +75,35 @@ function CreatePollForm() {
   const goToNextOption = (index: number) => {
     const next = options[index + 1]
     if (!next) return addOption()
-    form.current
-      ?.querySelector<HTMLInputElement>(`[data-option="${next.key}"]`)
-      ?.focus()
+    focusField(`[data-option="${next.key}"]`)
+  }
+
+  const focusField = (selector: string) =>
+    form.current?.querySelector<HTMLInputElement>(selector)?.focus()
+
+  /** Opens the option's details if the problem is in there, and goes to the field. */
+  const showProblem = ({ index, field }: OptionProblem) => {
+    const option = options[index]
+    if (!option) return
+    setProblem({ index, field })
+    if (field === 'url') updateOption(option.key, { open: true })
+    const name = field === 'url' ? 'data-link' : 'data-option'
+    requestAnimationFrame(() => focusField(`[${name}="${option.key}"]`))
   }
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault()
     setSubmitting(true)
     setError(null)
+    setProblem(null)
     try {
       const poll = parseNewPoll({ title, note, options })
       const { resultsToken } = await createPoll({ data: poll })
       await navigate({ to: '/results/$resultsToken', params: { resultsToken } })
     } catch (cause) {
       setError(errorMessage(cause))
+      if (cause instanceof PollError && cause.problem)
+        showProblem(cause.problem)
       setSubmitting(false)
     }
   }
@@ -118,6 +137,8 @@ function CreatePollForm() {
                   number={index + 1}
                   required={index < LIMITS.minOptions}
                   autoFocus={option.key > 2}
+                  invalid={problem?.index === index ? problem.field : undefined}
+                  errorId={errorId}
                   onChange={(changes) => updateOption(option.key, changes)}
                   onEnter={() => goToNextOption(index)}
                   onRemove={
@@ -149,8 +170,8 @@ function CreatePollForm() {
         </fieldset>
       </Card>
 
-      {error && <Alert>{error}</Alert>}
-      <BigButton type="submit" disabled={submitting}>
+      {error && <Alert id={errorId}>{error}</Alert>}
+      <BigButton type="submit" busy={submitting}>
         {submitting ? 'Creating…' : 'Create poll'}
       </BigButton>
       <p className="text-center text-sm text-muted">
