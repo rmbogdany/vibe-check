@@ -4,6 +4,7 @@ import { env } from 'cloudflare:workers'
 import { PollError } from '#/lib/polls'
 import { isToken, parseNewPoll, parseSubmission } from '#/lib/validation'
 import * as store from './poll-store'
+import { visitorKey } from './visitor-key'
 
 /** The app's whole API. TanStack Start rejects cross-site calls to these by default. */
 
@@ -21,7 +22,7 @@ const hideInternalErrors = createMiddleware({ type: 'function' }).server(
 )
 
 async function enforceLimit(limiter: RateLimit) {
-  const key = getRequestHeader('cf-connecting-ip') ?? 'unknown'
+  const key = visitorKey(getRequestHeader('cf-connecting-ip') ?? 'unknown')
   const { success } = await limiter.limit({ key })
   if (!success) {
     throw new PollError("That's a lot at once. Try again in a minute.")

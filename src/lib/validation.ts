@@ -53,13 +53,16 @@ function requiredText(
   return text
 }
 
-/** Allows only web links, so a poll can't carry a `javascript:` URL. */
+/**
+ * Allows only web links, so a poll can't carry a `javascript:` URL. A login is
+ * refused because it can disguise a link: `https://google.com@example.com`.
+ */
 function optionalUrl(value: unknown, index: number): string | null {
   const text = optionalText(value, 'A link', LIMITS.url)
   if (!text) return null
   const candidate = /^https?:\/\//i.test(text) ? text : `https://${text}`
   const url = URL.canParse(candidate) ? new URL(candidate) : null
-  if (!url || !url.hostname.includes('.')) {
+  if (!url?.hostname.includes('.') || url.username || url.password) {
     throw new PollError(
       `Option ${index + 1}: "${text}" doesn't look like a web link.`,
       { index, field: 'url' },

@@ -18,7 +18,9 @@ export function withSecurityHeaders(response: Response, nonce: string) {
   const { headers } = secured
   // Poll links are secrets: keep them out of caches and other sites' logs.
   headers.set('Cache-Control', 'no-store')
-  headers.set('Referrer-Policy', 'same-origin')
+  // Only the site's name is ever sent, which the cross-site check needs in older browsers.
+  headers.set('Referrer-Policy', 'strict-origin')
+  headers.set('Cross-Origin-Opener-Policy', 'same-origin')
   headers.set('X-Content-Type-Options', 'nosniff')
   headers.set('Strict-Transport-Security', 'max-age=31536000')
   headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')

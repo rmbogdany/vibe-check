@@ -100,10 +100,6 @@ npm run dev
 
 Open <http://localhost:3000>. Local data stays on your machine.
 
-### See your polls
-
-While `npm run dev` is running, <http://localhost:3000/debug> lists every poll in your local database. The page is left out of production builds. To list the titles and vote counts of live polls, run `npm run polls:live`, which needs your Cloudflare login.
-
 ### Check your work
 
 `npm run check` runs formatting, lint, type and unit checks. `npm run test:e2e` builds the site and runs the browser tests in your installed Google Chrome. They use your local database and delete the polls they make.
@@ -140,7 +136,6 @@ After changing the ID, run `npm run db:migrate:local` again, because local data 
 | `src/server`     | The API, database queries and security headers  |
 | `docs/images`    | Screenshots for this page                       |
 | `e2e`            | Browser tests of the main flows                 |
-| `src/debug`      | A list of local polls, for development only     |
 | `src/styles`     | Theme tokens and global styles                  |
 | `migrations`     | Database schema                                 |
 

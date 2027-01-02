@@ -68,14 +68,6 @@ function Layout() {
           Vibe Check
         </Link>
         <ThemeSelect initial={theme} />
-        {import.meta.env.DEV && (
-          <a
-            href="/debug"
-            className="flex min-h-11 items-center text-sm font-semibold underline-offset-4 hover:underline"
-          >
-            Debug
-          </a>
-        )}
       </header>
       <Outlet />
     </div>

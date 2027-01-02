@@ -11,7 +11,6 @@
     "preview": "vite preview",
     "db:migrate:local": "cf d1 migrations apply $npm_package_config_databaseId --local",
     "db:migrate": "cf d1 migrations apply $npm_package_config_databaseId",
-    "polls:live": "cf d1 query $npm_package_config_databaseId --sql \"SELECT title, (SELECT count(*) FROM responses WHERE poll_id = polls.id) AS votes, date(expires_at / 1000 - 2592000, 'unixepoch') AS made FROM polls ORDER BY id DESC\"",
     "test": "vitest run",
     "typecheck": "cf workers types && tsc",
     "lint": "eslint",

@@ -39,6 +39,7 @@ describe('parseNewPoll', () => {
     'data:text/html,hi',
     'not a link',
     'https://',
+    'https://google.com@example.com',
   ])('rejects %s as a link', (url) => {
     expect(() => parseNewPoll(withUrl(url))).toThrow('web link')
   })
