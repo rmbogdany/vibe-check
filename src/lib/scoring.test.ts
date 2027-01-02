@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Ballot, PollOption, TiePick } from './polls'
-import { decide, pickLeaders, rankOptions } from './scoring'
+import { decide, pickLeaders, rankOptions, votesFor } from './scoring'
 
 const options: PollOption[] = ['a', 'b', 'c'].map((id) => ({
   id,
@@ -26,16 +26,16 @@ function leaders(...ballots: Ballot[]) {
 }
 
 describe('rankOptions', () => {
-  it('gives first place N−1 points, down to 0 for last', () => {
-    expect(scores(ballot('abc'))).toEqual({ a: 2, b: 1, c: 0 })
+  it('gives first place N points, down to 1 for last', () => {
+    expect(scores(ballot('abc'))).toEqual({ a: 3, b: 2, c: 1 })
   })
 
-  it('counts only the options that person ranked', () => {
-    expect(scores(ballot('ab', 'c'))).toEqual({ a: 1, b: 0, c: 0 })
+  it('gives a place the same points when something was vetoed', () => {
+    expect(scores(ballot('ab', 'c'))).toEqual({ a: 3, b: 2, c: 0 })
   })
 
   it('adds points across ballots', () => {
-    expect(scores(ballot('abc'), ballot('bac'))).toEqual({ a: 3, b: 3, c: 0 })
+    expect(scores(ballot('abc'), ballot('bac'))).toEqual({ a: 5, b: 5, c: 2 })
   })
 
   it('sorts a vetoed option last, whatever its score', () => {
@@ -46,7 +46,7 @@ describe('rankOptions', () => {
     ])
     expect(standings.at(-1)).toMatchObject({
       option: { id: 'a' },
-      score: 4,
+      score: 6,
       vetoes: 1,
     })
   })
@@ -70,14 +70,14 @@ describe('pickLeaders', () => {
   it('picks the fewest vetoes when every option was vetoed', () => {
     expect(
       leaders(ballot('a', 'bc'), ballot('ca', 'b'), ballot('bc', 'a')),
-    ).toEqual(['c'])
+    ).toEqual(['a', 'c'])
   })
 
   it('uses points when vetoes are level, and keeps real ties', () => {
     expect(
       leaders(ballot('ab', 'c'), ballot('ac', 'b'), ballot('bc', 'a')),
     ).toEqual(['a'])
-    expect(leaders(ballot('a', 'bc'), ballot('bc', 'a'))).toEqual(['b'])
+    expect(leaders(ballot('a', 'bc'), ballot('bc', 'a'))).toEqual(['a', 'b'])
     expect(leaders(ballot('a', 'bc'), ballot('b', 'ac'))).toEqual(['a', 'b'])
   })
 })
@@ -95,7 +95,7 @@ describe('decide', () => {
 
   it('breaks a tie by first-place votes, and lists the winner first', () => {
     const ballots = [ballot('bca'), ballot('bac'), ballot('acb'), ballot('cab')]
-    expect(scores(...ballots)).toEqual({ a: 4, b: 4, c: 4 })
+    expect(scores(...ballots)).toEqual({ a: 8, b: 8, c: 8 })
     expect(settle(ballots)).toEqual(['b', 'first-places'])
     expect(decide(options, ballots, null).standings[0]?.option.id).toBe('b')
   })
@@ -109,7 +109,7 @@ describe('decide', () => {
       ballot('bca'),
       ballot('cab'),
     ]
-    expect(scores(...ballots)).toEqual({ a: 6, b: 6, c: 3 })
+    expect(scores(...ballots)).toEqual({ a: 11, b: 11, c: 8 })
     expect(settle(ballots)).toEqual(['a', 'head-to-head'])
   })
 
@@ -137,5 +137,25 @@ describe('decide', () => {
       'ab',
       null,
     ])
+  })
+})
+
+describe('votesFor', () => {
+  it('lists each vote best first, leaving vetoes out', () => {
+    const ballots = [ballot('ba', 'c'), ballot('abc'), ballot('cab')]
+    expect(votesFor('a', ballots)).toEqual([
+      { place: 1, points: 3 },
+      { place: 2, points: 2 },
+      { place: 2, points: 2 },
+    ])
+    expect(votesFor('c', ballots)).toHaveLength(2)
+  })
+
+  it('adds up to the score', () => {
+    const ballots = [ballot('abc'), ballot('cba'), ballot('ba', 'c')]
+    for (const { option, score } of rankOptions(options, ballots)) {
+      const points = votesFor(option.id, ballots).map((vote) => vote.points)
+      expect(points.reduce((a, b) => a + b, 0)).toBe(score)
+    }
   })
 })

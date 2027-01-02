@@ -98,7 +98,7 @@ function PollPage({ onDeleted }: { onDeleted: () => void }) {
             resultsToken={resultsToken}
           />
         </div>
-        <Standings standings={outcome.standings} responses={poll.responses} />
+        <Standings outcome={outcome} responses={poll.responses} />
         <div className="space-y-8">
           <SharePoll poll={poll} heading="Still waiting on someone?" />
           {manage}

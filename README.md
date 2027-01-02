@@ -8,9 +8,9 @@ Built with React, TanStack Start, Tailwind CSS and Cloudflare Workers with a D1 
 
 1. Someone makes a poll with 2 to 15 options and shares the link.
 2. Everyone drags the options into order and benches anything they won't do.
-3. The poll's creator sees the winner, the standings and everyone's notes.
+3. The poll's creator sees the winner, the standings and everyone's notes, as a list or a graph.
 
-**Scoring** is a Borda count with a knockout: on a ballot ranking _N_ options, first place earns *N*−1 points and last place earns 0. One veto from anyone rules an option out. A tie for first goes to the option with the most first-place votes, then to the one that beats the others head to head. If it's still tied, the creator can press **Pick for us** for a random choice. If every option is vetoed, the results name the closest call: fewest vetoes, then most points.
+**Scoring** is a Borda count with a knockout: in a poll with _N_ options, 1st place earns _N_ points, 2nd earns *N*−1, and so on down to 1. One veto from anyone rules an option out. A tie for first goes to the option with the most first-place votes, then to the one that beats the others head to head. If it's still tied, the creator can press **Pick for us** for a random choice. If every option is vetoed, the results name the closest call: fewest vetoes, then most points.
 
 ## Decisions worth explaining
 

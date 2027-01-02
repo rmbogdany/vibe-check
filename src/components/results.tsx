@@ -1,15 +1,24 @@
-import { Link, useRouter } from '@tanstack/react-router'
-import { ChevronDown, Dices, Share2, Trophy, X } from 'lucide-react'
+import { Link, useHydrated, useRouter } from '@tanstack/react-router'
+import {
+  ChartNoAxesColumn,
+  ChevronDown,
+  Dices,
+  List,
+  Share2,
+  Trophy,
+  X,
+} from 'lucide-react'
 import { useRef, useState } from 'react'
 import { errorMessage } from '#/lib/error-message'
 import { plural, resultMessage, tiebreakNote } from '#/lib/format'
 import type { PollResponse } from '#/lib/polls'
-import type { Outcome, Standing } from '#/lib/scoring'
+import type { Outcome } from '#/lib/scoring'
 import { useShare } from '#/lib/use-share'
 import { pickWinner } from '#/server/polls.functions'
 import { buttonStyle } from './button'
 import { OptionLink } from './option-link'
 import { Card } from './page'
+import { ResultsGraph } from './results-graph'
 
 /** Above this, each option's votes and notes start folded away. */
 const SMALL_GROUP = 8
@@ -184,51 +193,111 @@ function ShareResult({ message }: { message: string }) {
   )
 }
 
+const VIEWS = [
+  { id: 'list', name: 'List', Icon: List },
+  { id: 'graph', name: 'Graph', Icon: ChartNoAxesColumn },
+] as const
+
+type View = (typeof VIEWS)[number]['id']
+
+function ViewSelect({
+  view,
+  onChange,
+}: {
+  view: View
+  onChange: (view: View) => void
+}) {
+  // A tap before the page is ready would move the switch but not the view.
+  const ready = useHydrated()
+  return (
+    <fieldset
+      disabled={!ready}
+      className="flex rounded-full border border-line bg-surface"
+    >
+      <legend className="sr-only">Results view</legend>
+      {VIEWS.map(({ id, name, Icon }) => (
+        <label
+          key={id}
+          title={name}
+          className="relative flex size-11 cursor-pointer items-center justify-center"
+        >
+          <input
+            type="radio"
+            name="results-view"
+            value={id}
+            checked={id === view}
+            onChange={() => onChange(id)}
+            className="peer sr-only"
+          />
+          <span className="flex size-9 items-center justify-center rounded-full text-muted transition peer-checked:bg-brand peer-checked:text-on-brand peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand">
+            <Icon aria-hidden className="size-4" />
+          </span>
+          <span className="sr-only">{name}</span>
+        </label>
+      ))}
+    </fieldset>
+  )
+}
+
 export function Standings({
-  standings,
+  outcome: { standings, leaders },
   responses,
 }: {
-  standings: Standing[]
+  outcome: Outcome
   responses: PollResponse[]
 }) {
+  const [view, setView] = useState<View>('list')
   const highest = Math.max(1, ...standings.map((s) => s.score))
   return (
     <section>
-      <h2 className="text-2xl">How everyone voted</h2>
-      <p className="mt-1 text-sm text-muted">
-        Higher ranks earn more points. One veto knocks an option out.
-      </p>
-      <ol className="mt-4 space-y-3">
-        {standings.map(({ option, score, vetoes }) => (
-          <li
-            key={option.id}
-            className="rounded-card border border-line bg-surface p-4"
-          >
-            <div className="flex items-baseline justify-between gap-4">
-              <h3
-                className={`min-w-0 text-lg leading-tight ${vetoes > 0 ? 'text-muted line-through' : ''}`}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h2 className="text-2xl">How everyone voted</h2>
+        <ViewSelect view={view} onChange={setView} />
+      </div>
+      {view === 'graph' ? (
+        <ResultsGraph
+          standings={standings}
+          leaders={leaders}
+          ballots={responses}
+        />
+      ) : (
+        <>
+          <p className="mt-2 text-sm text-muted">
+            Higher ranks earn more points. One veto knocks an option out.
+          </p>
+          <ol className="mt-4 space-y-3">
+            {standings.map(({ option, score, vetoes }) => (
+              <li
+                key={option.id}
+                className="rounded-card border border-line bg-surface p-4"
               >
-                {option.label}
-              </h3>
-              <p className="shrink-0 text-sm font-semibold tabular-nums">
-                {vetoes > 0
-                  ? `Out, ${plural(vetoes, 'veto', 'vetoes')}`
-                  : plural(score, 'point')}
-              </p>
-            </div>
-            {vetoes === 0 && (
-              <div aria-hidden className="mt-3 h-2 rounded-full bg-line">
-                <div
-                  className="h-full rounded-full bg-brand"
-                  style={{ width: `${(score / highest) * 100}%` }}
-                />
-              </div>
-            )}
-            <Votes optionId={option.id} responses={responses} />
-            <OptionLink option={option} />
-          </li>
-        ))}
-      </ol>
+                <div className="flex items-baseline justify-between gap-4">
+                  <h3
+                    className={`min-w-0 text-lg leading-tight ${vetoes > 0 ? 'text-muted line-through' : ''}`}
+                  >
+                    {option.label}
+                  </h3>
+                  <p className="shrink-0 text-sm font-semibold tabular-nums">
+                    {vetoes > 0
+                      ? `Out, ${plural(vetoes, 'veto', 'vetoes')}`
+                      : plural(score, 'point')}
+                  </p>
+                </div>
+                {vetoes === 0 && (
+                  <div aria-hidden className="mt-3 h-2 rounded-full bg-line">
+                    <div
+                      className="h-full rounded-full bg-brand"
+                      style={{ width: `${(score / highest) * 100}%` }}
+                    />
+                  </div>
+                )}
+                <Votes optionId={option.id} responses={responses} />
+                <OptionLink option={option} />
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
     </section>
   )
 }
